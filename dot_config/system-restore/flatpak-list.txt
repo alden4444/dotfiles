@@ -1,1 +1,3 @@
 com.mojang.Minecraft
+com.usebottles.bottles
+gg.dawn.Launcher

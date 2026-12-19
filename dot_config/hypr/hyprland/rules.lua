@@ -81,16 +81,14 @@ hl.window_rule({match = {class = "^(steam_app).*" }, immediate = true})
 hl.window_rule({match = {float = 0 }, no_shadow = true})
 
 -- ######## Workspace rules ########
-hl.workspace_rule({ workspace = "1", monitor = "eDP-1" })
-hl.workspace_rule({ workspace = "2", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "3", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "4", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "5", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "6", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "7", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "8", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "9", monitor = "DP-1" })
-hl.workspace_rule({ workspace = "10", monitor = "DP-1" })
+local aoc_monitor = "desc:AOC CU34G2XP 1Q1Q7HA003288"
+local hp_monitor = "desc:HP Inc. HP Z32 CN48430JWG"
+
+hl.workspace_rule({ workspace = "1", monitor = aoc_monitor, default = true })
+hl.workspace_rule({ workspace = "2", monitor = hp_monitor, default = true })
+for i = 3, 10 do
+    hl.workspace_rule({ workspace = tostring(i), monitor = hp_monitor })
+end
 
 hl.workspace_rule({ workspace = "special:special", gaps_out = 30 })
 

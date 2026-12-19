@@ -46,33 +46,34 @@ for ((i=0;i<${#ARGS[@]};i++)); do
     fi
 done
 
-if pgrep wf-recorder > /dev/null; then
+if pidof gpu-screen-recorder > /dev/null; then
     notify-send "Recording Stopped" "Stopped" -a 'Recorder' &
-    pkill wf-recorder &
+    kill -SIGINT $(pidof gpu-screen-recorder)
 else
+    GSR_ARGS=(-pixfmt yuv420 -o './recording_'"$(getdate)"'.mp4')
+    if [[ $SOUND_FLAG -eq 1 ]]; then
+        GSR_ARGS+=(-a default_output)
+    fi
+
     if [[ $FULLSCREEN_FLAG -eq 1 ]]; then
-        notify-send "Starting recording" 'recording_'"$(getdate)"'.mp4' -a 'Recorder' & disown
-        if [[ $SOUND_FLAG -eq 1 ]]; then
-            wf-recorder -o "$(getactivemonitor)" --pixel-format yuv420p -f './recording_'"$(getdate)"'.mp4' -t --audio="$(getaudiooutput)"
-        else
-            wf-recorder -o "$(getactivemonitor)" --pixel-format yuv420p -f './recording_'"$(getdate)"'.mp4' -t
-        fi
+        GSR_ARGS+=(-w "$(getactivemonitor)")
     else
-        # If a manual region was provided via --region, use it; otherwise run slurp as before.
+        # If a manual region was provided via --region, convert X,Y WxH to WxH+X+Y if needed; otherwise run slurp.
         if [[ -n "$MANUAL_REGION" ]]; then
-            region="$MANUAL_REGION"
+            if [[ "$MANUAL_REGION" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
+                region="${BASH_REMATCH[3]}x${BASH_REMATCH[4]}+${BASH_REMATCH[1]}+${BASH_REMATCH[2]}"
+            else
+                region="$MANUAL_REGION"
+            fi
         else
-            if ! region="$(slurp 2>&1)"; then
+            if ! region="$(slurp -f "%wx%h+%x+%y" 2>&1)"; then
                 notify-send "Recording cancelled" "Selection was cancelled" -a 'Recorder' & disown
                 exit 1
             fi
         fi
-
-        notify-send "Starting recording" 'recording_'"$(getdate)"'.mp4' -a 'Recorder' & disown
-        if [[ $SOUND_FLAG -eq 1 ]]; then
-            wf-recorder --pixel-format yuv420p -f './recording_'"$(getdate)"'.mp4' -t --geometry "$region" --audio="$(getaudiooutput)"
-        else
-            wf-recorder --pixel-format yuv420p -f './recording_'"$(getdate)"'.mp4' -t --geometry "$region"
-        fi
+        GSR_ARGS+=(-w "$region")
     fi
+
+    notify-send "Starting recording" 'recording_'"$(getdate)"'.mp4' -a 'Recorder' & disown
+    gpu-screen-recorder "${GSR_ARGS[@]}"
 fi

@@ -8,9 +8,9 @@ hl.on("hyprland.start", function ()
     -- Clear Vulkan driver variables to prevent Chromium/Chrome launch timeouts
     hl.exec_cmd("systemctl --user set-environment VK_DRIVER_FILES=")
 
-    -- Ensure ~/.config/quickshell-active exists
-    if not is_file_exists(HOME .. "/.config/quickshell-active") then
-        os.execute("ln -sfn " .. HOME .. "/.config/quickshell.original " .. HOME .. "/.config/quickshell-active")
+    -- Ensure ~/.config/quickshell exists
+    if not is_file_exists(HOME .. "/.config/quickshell") then
+        os.execute("ln -sfn " .. HOME .. "/.config/quickshell-profiles/current " .. HOME .. "/.config/quickshell")
     end
 
     -- Trigger OpenRGB with your city profile and SDK server on startup
@@ -39,4 +39,8 @@ hl.on("hyprland.start", function ()
     -- Cursor
     hl.exec_cmd("hyprctl setcursor Bibata-Modern-Ice 20")
 end)
+
+if is_file_exists(HOME .. "/.config/hypr/custom/execs.lua") then
+    require("custom.execs")
+end
 

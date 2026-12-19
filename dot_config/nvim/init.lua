@@ -60,8 +60,11 @@ end
 -- DYNAMIC WALLUST COLOR LOADER WITH VIBRANT SYNTAX ACCENTS
 -- Reads directly from the same colors.json file your Quickshell uses
 local function apply_wallust_theme()
-  local json_path = vim.fn.expand("~/.config/quickshell-active/colors.json")
+  local json_path = vim.fn.expand("~/.config/quickshell/colors.json")
   local file = io.open(json_path, "r")
+  if not file then
+    file = io.open(vim.fn.expand("~/.config/quickshell-profiles/current/colors.json"), "r")
+  end
   if not file then return end
 
   local content = file:read("*a")

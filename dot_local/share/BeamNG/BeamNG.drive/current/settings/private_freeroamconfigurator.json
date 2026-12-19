@@ -2,21 +2,21 @@
   "_language":"en-US",
   "levelName":"west_coast_usa",
   "options":{
-    "environment_date":1781978400,
-    "environment_timeOfDay":"default",
+    "environment_date":1785348000,
+    "environment_timeOfDay":"sunset",
     "environment_timePlay":"disabled",
     "traffic_trafficMode":"disabled"
   },
-  "spawnPointName":"spawns_redwood_forest",
+  "spawnPointName":"spawns_racetrack",
   "spawnPointTile":{
     "buttonInfo":{},
     "description":"Explore the West Coast of the USA. Representative of various locations in California.",
-    "headerTitle":"Redwood Forest (West Coast, USA)",
-    "key":"spawnPoint_west_coast_usa_spawns_redwood_forest",
+    "headerTitle":"Race Track (West Coast, USA)",
+    "key":"spawnPoint_west_coast_usa_spawns_racetrack",
     "levelName":"west_coast_usa",
     "levelTitle":"West Coast, USA",
-    "preview":"/levels/west_coast_usa/spawns_redwood_forest.jpg",
-    "spawnPointObjectName":"spawns_redwood_forest",
+    "preview":"/levels/west_coast_usa/spawns_racetrack.jpg",
+    "spawnPointObjectName":"spawns_racetrack",
     "specifications":[
       [
         {
@@ -63,201 +63,357 @@
     ]
   },
   "vehicle":{
-    "additionalData":{
-      "paint":"Pleasant Blue",
-      "paint2":"Pleasant Blue",
-      "paint3":"Pleasant Blue"
-    },
-    "config":"Taxi 533",
-    "model":"pessima"
+    "additionalData":{},
+    "config":"redtail_A",
+    "model":"bastion"
   },
   "vehicleTile":{
-    "additionalData":{
-      "paint":"Pleasant Blue",
-      "paint2":"Pleasant Blue",
-      "paint3":"Pleasant Blue"
-    },
-    "brand":"Ibishu",
+    "additionalData":{},
+    "brand":"Bruckell",
     "buttonInfo":[
       {
-        "buttonId":29,
-        "canClearFilters":true,
+        "buttonId":79,
         "icon":"carPlus",
         "label":"Spawn New",
+        "tutorialHighlightId":"gridSelector.action.spawnVehicleNew",
         "uiEvent":"action_2"
       },
       {
-        "buttonId":30,
+        "buttonId":80,
         "canClearFilters":true,
+        "disabled":true,
         "icon":"carsChange",
         "isDoubleClickAction":true,
         "label":"Replace Current",
         "primary":true,
+        "tutorialHighlightId":"gridSelector.action.replaceVehicle",
         "uiEvent":"ok"
       }
     ],
     "configDetails":{
-      "Configuration":"Taxi 533",
-      "Name":"Pessima Taxi 533",
-      "Source":"Custom",
+      "0-100 km/h":4.7,
+      "0-100 mph":8.3,
+      "0-200 km/h":11.7,
+      "0-200 mph":43.5,
+      "0-300 km/h":29.6,
+      "0-60 mph":4.6,
+      "100-0 km/h":39.3,
+      "100-200 km/h":6.9,
+      "60-0 mph":120.3,
+      "60-100 mph":3.7,
+      "BoundingBox":[
+        [
+          -0.865,
+          -2.178,
+          -0.223
+        ],
+        [
+          1.265,
+          2.972,
+          1.252
+        ]
+      ],
+      "Braking G":0.999,
+      "Config Type":"Factory",
+      "Configuration":"Redtail (A)",
+      "Description":"Like the Battlehawk, but more so",
+      "Drag Times":{
+        "time_0_60":2.5670000389218,
+        "time_1000":9.1500001363456,
+        "time_1_4":10.916500162333,
+        "time_1_8":7.0670001059771,
+        "time_330":4.6335000693798,
+        "time_60":1.700000025332,
+        "velAt_1_4":57.463311269927,
+        "velAt_1_8":45.964928134377
+      },
+      "Drivetrain":"RWD",
+      "Fuel Type":"Gasoline",
+      "Induction Type":"SC",
+      "Name":"Bastion Redtail (A)",
+      "Off-Road Score":27,
+      "Performance Data":{
+        "fuelType":{
+          "fuelTank:gasoline":true
+        },
+        "inductionType":{
+          "supercharger":true
+        },
+        "lateralAcceleration":{
+          "maxAcceleration":10.259845761775
+        },
+        "performanceIndex":91.88101326525,
+        "power":{
+          "propulsionPowerCombined":547090.21801824
+        },
+        "powertrainLayout":{
+          "poweredWheelsFront":0,
+          "poweredWheelsRear":2
+        },
+        "time_0_60":2.5670000389218,
+        "time_1000":9.1500001363456,
+        "time_1_4":10.916500162333,
+        "time_1_8":7.0670001059771,
+        "time_330":4.6335000693798,
+        "time_60":1.700000025332,
+        "transmissionStyle":{
+          "automaticGearbox":true
+        },
+        "vehicleClass":{
+          "description":"Super Sports",
+          "minPI":86,
+          "name":"S"
+        },
+        "velAt_1_4":57.463311269927,
+        "velAt_1_8":45.964928134377,
+        "weight":2264.2453613281
+      },
+      "Population":1000,
+      "Power":819,
+      "PowerPeakRPM":"5250 - 5900",
+      "Propulsion":"ICE",
+      "Source":"BeamNG - Official",
+      "Top Speed":93.523515834033,
+      "Torque":1155,
+      "TorquePeakRPM":"3700 - 4850",
+      "Transmission":"Automatic",
+      "Value":89990,
+      "Weight":2146,
+      "Weight/Power":2.620268620269,
       "aggregates":{
+        "0-100 km/h":{
+          "max":4.7,
+          "min":4.7
+        },
+        "0-60 mph":{
+          "max":4.6,
+          "min":4.6
+        },
         "Body Style":{
           "Sedan":true
         },
         "Brand":{
-          "Ibishu":true
+          "Bruckell":true
+        },
+        "Config Type":{
+          "Factory":true
         },
         "Country":{
-          "Japan":true
+          "United States":true
         },
         "Derby Class":{
-          "Mid-Size Car":true
+          "Full-Size Car":true
+        },
+        "Drivetrain":{
+          "RWD":true
+        },
+        "Fuel Type":{
+          "Gasoline":true
+        },
+        "Induction Type":{
+          "SC":true
         },
         "InsuranceClass":{
           "dailyDriver":true
+        },
+        "Off-Road Score":{
+          "max":27,
+          "min":27
+        },
+        "Propulsion":{
+          "ICE":true
         },
         "Region":{
           "northAmerica":true
         },
         "Source":{
-          "BeamNG - Official":true,
-          "Custom":true
+          "BeamNG - Official":true
+        },
+        "Top Speed":{
+          "max":93.523515834033,
+          "min":93.523515834033
+        },
+        "Transmission":{
+          "Automatic":true
         },
         "Type":{
           "Car":true
         },
+        "Value":{
+          "max":89990,
+          "min":89990
+        },
+        "Weight":{
+          "max":2146,
+          "min":2146
+        },
+        "Weight/Power":{
+          "max":2.620268620269,
+          "min":2.620268620269
+        },
         "Years":{
-          "max":1991,
-          "min":1988
+          "max":2022,
+          "min":2016
         }
       },
       "allowPaintSelectionInSelector":true,
+      "defaultMultiPaintSetup":"redtail_black",
       "defaultPaint":{
         "_official":true,
         "baseColor":[
-          0.35,
-          0.5,
-          0.65,
-          1.2
+          0.01,
+          0.01,
+          0.03,
+          2
         ],
         "class":"factory",
-        "clearcoat":0,
-        "clearcoatRoughness":0,
-        "id":"pleasant_blue",
-        "metallic":0,
-        "name":"Pleasant Blue",
-        "roughness":0.07
+        "clearcoat":1,
+        "clearcoatRoughness":0.05,
+        "id":"black_metal",
+        "metallic":0.8,
+        "name":"Black Metal",
+        "roughness":0.55
       },
-      "defaultPaintName1":"Pleasant Blue",
-      "defaultPaintName2":"Pleasant Blue",
-      "defaultPaintName3":"Pleasant Blue",
+      "defaultPaintName1":"Black Metal",
+      "defaultPaintName2":"Satin Red",
+      "defaultPaintName3":"Satin Gray",
+      "infoFilename":"/vehicles/bastion/info_redtail_A.json",
       "is_default_config":false,
-      "key":"Taxi 533",
-      "model_key":"pessima",
+      "key":"redtail_A",
+      "model_key":"bastion",
       "multiPaintSetups":[
         {
-          "_official":false,
-          "generated":true,
-          "id":"Pessima Taxi 533 default paints",
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"redtail_black",
           "isDefaultForConfigByKey":{
-            "Taxi 533":true
+            "redtail_A":true
           },
-          "name":"Pessima Taxi 533 default paints",
-          "paintName1":"Pleasant Blue",
-          "paintName2":"Pleasant Blue",
-          "paintName3":"Pleasant Blue",
+          "name":"Redtail Black",
+          "paintName1":"Black Metal",
+          "paintName2":"Satin Red",
+          "paintName3":"Satin Gray",
           "usedByConfigByKey":{
-            "Taxi 533":true
+            "redtail_A":true
           }
         }
       ],
       "paints":{},
-      "pcFilename":"/vehicles/pessima/Taxi 533.pc",
-      "preview":"/ui/images/appDefault.png"
+      "pcFilename":"/vehicles/bastion/redtail_A.pc",
+      "preview":"/vehicles/bastion/redtail_A.jpg",
+      "thumbnailConfig":{
+        "configCamEnabled":false,
+        "modelCamEnabled":true
+      },
+      "vehicleSelectorSubGroup":"Battlehawk"
     },
-    "configKey":"Taxi 533",
+    "configKey":"redtail_A",
     "generalSpecs":[
       {
         "isFromConfig":false,
         "key":"Years",
-        "value":"1988 - 1991"
+        "value":"2016 - 2022"
       },
       {
         "isFromConfig":false,
         "key":"Country",
-        "value":"Japan"
+        "value":"United States"
+      },
+      {
+        "isFromConfig":true,
+        "key":"Power",
+        "value":[
+          {
+            "text":"808 bhp"
+          },
+          {
+            "italic":true,
+            "text":"@ 5250 - 5900 rpm"
+          }
+        ]
+      },
+      {
+        "isFromConfig":true,
+        "key":"Weight",
+        "value":"4731 lb"
+      },
+      {
+        "isFromConfig":true,
+        "key":"Value",
+        "value":"$89,990.00"
       }
     ],
-    "headerTitle":"Ibishu Pessima Taxi 533",
-    "iconTags":{},
-    "isStandalonePC":true,
-    "modelKey":"pessima",
+    "headerTitle":"Bruckell Bastion Redtail (A)",
+    "iconTags":[
+      {
+        "icon":"RWD",
+        "label":"Drivetrain: Rear Wheel Drive"
+      },
+      {
+        "icon":"transmissionA",
+        "label":"Automatic Transmission"
+      },
+      {
+        "icon":"hydroPump2",
+        "label":"Supercharged"
+      },
+      {
+        "icon":"fuelPump",
+        "label":"Fuel Type: Gasoline"
+      }
+    ],
+    "isStandalonePC":false,
+    "modelKey":"bastion",
     "paints":{
       "allowPaintSelection":true,
       "factoryPaints":[
         {
           "_official":true,
           "baseColor":[
-            0.08,
-            0.2,
-            0.28,
-            1.2
+            0.203,
+            0.476,
+            0.681,
+            2
           ],
-          "class":"custom",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"bermuda_blue",
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"aqua_steel",
           "metallic":0.8,
-          "name":"Bermuda Blue",
+          "name":"Aqua Steel",
           "roughness":0.65
         },
         {
           "_official":true,
           "baseColor":[
-            0.02,
-            0.02,
-            0.02,
-            1.2
+            0.275,
+            0.302,
+            0.25,
+            2
           ],
           "class":"factory",
           "clearcoat":0,
           "clearcoatRoughness":0,
-          "id":"black",
+          "id":"army_green",
           "metallic":0,
-          "name":"Black",
-          "roughness":0.07
+          "name":"Army Green",
+          "roughness":0.65
         },
         {
           "_official":true,
           "baseColor":[
-            0.07,
-            0.37,
-            0.72,
-            1.2
+            0.01,
+            0.01,
+            0.03,
+            2
           ],
           "class":"factory",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"brilliant_blue",
-          "metallic":0,
-          "name":"Brilliant Blue",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.28,
-            0.08,
-            0.08,
-            1.1
-          ],
-          "class":"custom",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"burgundy",
-          "metallic":0,
-          "name":"Burgundy",
-          "roughness":0.07
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"black_metal",
+          "metallic":0.8,
+          "name":"Black Metal",
+          "roughness":0.55
         },
         {
           "_official":true,
@@ -267,7 +423,7 @@
             0.39,
             1.2
           ],
-          "class":"custom",
+          "class":"factory",
           "clearcoat":1,
           "clearcoatRoughness":0.05,
           "id":"canyon_sand",
@@ -278,257 +434,291 @@
         {
           "_official":true,
           "baseColor":[
-            0.33,
-            0.33,
-            0.33,
+            0.306,
+            0.034,
+            0.114,
             1.2
           ],
-          "class":"custom",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"carbon_gray",
-          "metallic":0.8,
-          "name":"Carbon Gray",
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.06,
+          "id":"deep_merlot",
+          "metallic":1,
+          "name":"Deep Merlot",
           "roughness":0.65
         },
         {
           "_official":true,
           "baseColor":[
-            0.79,
-            0.75,
-            0.69,
-            1
-          ],
-          "class":"factory",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"cream",
-          "metallic":0.1,
-          "name":"Cream",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.689,
-            0.118,
-            0.118,
-            0.85
-          ],
-          "class":"factory",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"fire_red",
-          "metallic":0,
-          "name":"Fire Red",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.525,
-            0.41,
-            0.3,
-            1.2
+            0.255,
+            0.091,
+            0.198,
+            2
           ],
           "class":"custom",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"light_brown",
-          "metallic":0,
-          "name":"Light Brown",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.025,
-            0.065,
-            0.2,
-            1.2
-          ],
-          "class":"factory",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"navy_blue",
-          "metallic":0,
-          "name":"Navy Blue",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.27,
-            0.35,
-            0.23,
-            1.2
-          ],
-          "class":"custom",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"olive_green",
-          "metallic":0,
-          "name":"Olive Green",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.8,
-            0.42,
-            0.1,
-            1
-          ],
-          "class":"custom",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"orange",
-          "metallic":0,
-          "name":"Orange",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.35,
-            0.5,
-            0.65,
-            1.2
-          ],
-          "class":"factory",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"pleasant_blue",
-          "metallic":0,
-          "name":"Pleasant Blue",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.52,
-            0.485,
-            0.46,
-            1.3
-          ],
-          "class":"factory",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"quicksilver",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"extra_purple",
           "metallic":0.8,
-          "name":"Quicksilver",
+          "name":"Extra Purple",
           "roughness":0.65
         },
         {
           "_official":true,
           "baseColor":[
-            0.05,
-            0.15,
+            0.036,
+            0.137,
+            0.229,
+            1.2
+          ],
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"fortuna_blue",
+          "metallic":0.8,
+          "name":"Fortuna Blue",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.282,
+            0.334,
+            0.198,
+            2
+          ],
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"goblin_green",
+          "metallic":0.8,
+          "name":"Goblin Green",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.568,
+            0.489,
+            0.108,
+            2
+          ],
+          "class":"custom",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"harvest_gold",
+          "metallic":0.8,
+          "name":"Harvest Gold",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.725,
+            0.063,
+            0.13,
+            1.2
+          ],
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"inferno_red",
+          "metallic":0.8,
+          "name":"Inferno Red",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.01,
+            0.01,
+            0.01,
+            2
+          ],
+          "class":"factory",
+          "clearcoat":0,
+          "clearcoatRoughness":0,
+          "id":"matte_black",
+          "metallic":0,
+          "name":"Matte Black",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.33,
+            0.33,
+            0.33,
+            2
+          ],
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"obsidian_gray_metallic",
+          "metallic":0.8,
+          "name":"Obsidian Gray Metallic",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.108,
+            0.238,
+            0.531,
+            1.2
+          ],
+          "class":"custom",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"ocean_blue",
+          "metallic":0.8,
+          "name":"Ocean Blue",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.623,
+            0.623,
+            0.623,
+            1.2
+          ],
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"palladium_gray",
+          "metallic":0.8,
+          "name":"Palladium Gray",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
             0.08,
+            0.18,
+            0.105,
+            2
+          ],
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"pine_shadow",
+          "metallic":0.8,
+          "name":"Pine Shadow",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.425,
+            0.091,
+            0.142,
+            2
+          ],
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"ruby_red",
+          "metallic":0.8,
+          "name":"Ruby Red",
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.07,
+            0.07,
+            0.07,
+            2
+          ],
+          "class":"factory",
+          "clearcoat":0.7,
+          "clearcoatRoughness":0.3,
+          "id":"satin_black",
+          "metallic":0.6,
+          "name":"Satin Black",
+          "randomProbability":3,
+          "roughness":0.65
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.423,
+            0.423,
+            0.423,
+            2
+          ],
+          "class":"custom",
+          "clearcoat":1,
+          "clearcoatRoughness":0.25,
+          "id":"satin_gray",
+          "metallic":0.6,
+          "name":"Satin Gray",
+          "roughness":0.55
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.816,
+            0.107,
+            0.107,
+            2
+          ],
+          "class":"custom",
+          "clearcoat":1,
+          "clearcoatRoughness":0.25,
+          "id":"satin_red",
+          "metallic":0.6,
+          "name":"Satin Red",
+          "roughness":0.55
+        },
+        {
+          "_official":true,
+          "baseColor":[
+            0.83,
+            0.83,
+            0.83,
             1.2
           ],
           "class":"factory",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"royal_green",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"silica_white",
           "metallic":0.8,
-          "name":"Royal Green",
+          "name":"Silica White",
+          "randomProbability":5,
           "roughness":0.65
         },
         {
           "_official":true,
           "baseColor":[
-            0.58,
-            0.12,
-            0.12,
-            1.2
-          ],
-          "class":"custom",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"scarlet_red",
-          "metallic":0.8,
-          "name":"Scarlet Red",
-          "roughness":0.65
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.16,
-            0.28,
-            0.56,
-            1
-          ],
-          "class":"custom",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"sea_blue",
-          "metallic":0,
-          "name":"Sea Blue",
-          "roughness":0.07
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.24,
-            0.48,
-            0.48,
-            1.2
-          ],
-          "class":"custom",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"seafoam_green",
-          "metallic":0.8,
-          "name":"Seafoam Green",
-          "roughness":0.65
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.623,
-            0.623,
-            0.623,
-            1.2
-          ],
-          "class":"factory",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"silver",
-          "metallic":0.8,
-          "name":"Silver",
-          "roughness":0.65
-        },
-        {
-          "_official":true,
-          "baseColor":[
-            0.81,
-            0.6,
+            0.82,
+            0.62,
             0.1,
             1.2
           ],
-          "class":"custom",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"solar_yellow",
-          "metallic":0.1,
-          "name":"Solar Yellow",
-          "roughness":0.07
+          "class":"factory",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"sunny_flare",
+          "metallic":0,
+          "name":"Sunny Flare",
+          "roughness":0.9
         },
         {
           "_official":true,
           "baseColor":[
-            0.478,
-            0.543,
-            0.578,
-            1.2
+            0.078,
+            0.068,
+            0.519,
+            2
           ],
           "class":"custom",
-          "clearcoat":0.8,
-          "clearcoatRoughness":0.07,
-          "id":"steel_gray",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"super_blue",
           "metallic":0.8,
-          "name":"Steel Gray",
+          "name":"Super Blue",
           "roughness":0.65
         },
         {
@@ -539,7 +729,7 @@
             0.1,
             1
           ],
-          "class":"custom",
+          "class":"factory",
           "clearcoat":1,
           "clearcoatRoughness":0.05,
           "id":"tangerine_rush",
@@ -555,7 +745,7 @@
             0.1,
             1.2
           ],
-          "class":"custom",
+          "class":"factory",
           "clearcoat":0,
           "clearcoatRoughness":0,
           "id":"taxi_yellow",
@@ -566,41 +756,251 @@
         {
           "_official":true,
           "baseColor":[
-            0.83,
-            0.83,
-            0.83,
+            0.025,
+            0.05,
+            0.14,
             1.2
           ],
-          "class":"factory",
-          "clearcoat":0,
-          "clearcoatRoughness":0,
-          "id":"white",
-          "metallic":0,
-          "name":"White",
-          "roughness":0.07
+          "class":"custom",
+          "clearcoat":1,
+          "clearcoatRoughness":0.05,
+          "id":"velvet_night",
+          "metallic":0.8,
+          "name":"Velvet Night",
+          "roughness":0.65
         }
       ],
       "multiPaintSetups":[
         {
-          "_official":false,
-          "generated":true,
-          "id":"Pessima Taxi 533 default paints",
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_purple",
+          "isDefaultForConfigByKey":{
+            "battlehawk_A":true
+          },
+          "name":"Battlehawk Purple",
+          "paintName1":"Extra Purple",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{
+            "battlehawk_A":true
+          }
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_green",
+          "isDefaultForConfigByKey":{
+            "battlehawk_M":true
+          },
+          "name":"Battlehawk Green",
+          "paintName1":"Goblin Green",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{
+            "battlehawk_M":true
+          }
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_black",
+          "isDefaultForConfigByKey":{},
+          "name":"Battlehawk Black",
+          "paintName1":"Black Metal",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_red",
+          "isDefaultForConfigByKey":{},
+          "name":"Battlehawk Red",
+          "paintName1":"Inferno Red",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_white",
+          "isDefaultForConfigByKey":{},
+          "name":"Battlehawk White",
+          "paintName1":"Silica White",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_yellow",
+          "isDefaultForConfigByKey":{},
+          "name":"Battlehawk Yellow",
+          "paintName1":"Sunny Flare",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_tangerine",
+          "isDefaultForConfigByKey":{},
+          "name":"Battlehawk Tangerine",
+          "paintName1":"Tangerine Rush",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"battlehawk_blue",
+          "isDefaultForConfigByKey":{},
+          "name":"Battlehawk Blue",
+          "paintName1":"Super Blue",
+          "paintName2":"Satin Black",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"redtail_black",
           "isDefault":true,
           "isDefaultForConfigByKey":{
-            "Taxi 533":true
+            "redtail_A":true
           },
-          "name":"Pessima Taxi 533 default paints",
-          "paintName1":"Pleasant Blue",
-          "paintName2":"Pleasant Blue",
-          "paintName3":"Pleasant Blue",
+          "name":"Redtail Black",
+          "paintName1":"Black Metal",
+          "paintName2":"Satin Red",
+          "paintName3":"Satin Gray",
           "usedByConfigByKey":{
-            "Taxi 533":true
+            "redtail_A":true
           }
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"redtail_white",
+          "isDefaultForConfigByKey":{},
+          "name":"Redtail White",
+          "paintName1":"Silica White",
+          "paintName2":"Satin Red",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"redtail_yellow",
+          "isDefaultForConfigByKey":{},
+          "name":"Redtail Yellow",
+          "paintName1":"Sunny Flare",
+          "paintName2":"Satin Red",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
+        },
+        {
+          "_official":true,
+          "forAllConfigs":true,
+          "id":"redtail_blue",
+          "isDefaultForConfigByKey":{},
+          "name":"Redtail Blue",
+          "paintName1":"Super Blue",
+          "paintName2":"Satin Red",
+          "paintName3":"Satin Gray",
+          "usedByConfigByKey":{}
         }
       ]
     },
-    "preview":"/ui/images/appDefault.png",
+    "preview":"/vehicles/bastion/redtail_A.jpg",
     "specificationsList":[
+      {
+        "label":"Performance",
+        "specifications":[
+          {
+            "isFromConfig":true,
+            "key":"Power",
+            "value":[
+              {
+                "text":"808 bhp"
+              },
+              {
+                "italic":true,
+                "text":"@ 5250 - 5900 rpm"
+              }
+            ]
+          },
+          {
+            "isFromConfig":true,
+            "key":"Torque",
+            "value":[
+              {
+                "text":"852 lb-ft"
+              },
+              {
+                "italic":true,
+                "text":"@ 3700 - 4850 rpm"
+              }
+            ]
+          },
+          {
+            "isFromConfig":true,
+            "key":"Weight",
+            "value":"4731 lb"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Top Speed",
+            "value":"209.21 mph"
+          },
+          {
+            "isFromConfig":true,
+            "key":"0-60 mph",
+            "value":"4.60 s"
+          },
+          {
+            "isFromConfig":true,
+            "key":"0-100 mph",
+            "value":"8.30 s"
+          },
+          {
+            "isFromConfig":true,
+            "key":"0-200 mph",
+            "value":"43.50 s"
+          },
+          {
+            "isFromConfig":true,
+            "key":"60-100 mph",
+            "value":"3.70 s"
+          },
+          {
+            "isFromConfig":true,
+            "key":"60-0 mph",
+            "value":"394.69 ft"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Braking G",
+            "value":"0.999"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Weight/Power",
+            "value":"5.86lb/bhp"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Off-Road Score",
+            "value":"27"
+          }
+        ]
+      },
       {
         "label":"Other",
         "specifications":[
@@ -610,22 +1010,53 @@
             "value":"Car"
           },
           {
+            "isFromConfig":true,
+            "key":"Config Type",
+            "value":"Factory"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Transmission",
+            "value":"Automatic"
+          },
+          {
             "isFromConfig":false,
             "key":"Derby Class",
-            "value":"Mid-Size Car"
+            "value":"Full-Size Car"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Drivetrain",
+            "value":"RWD"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Propulsion",
+            "value":"ICE"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Fuel Type",
+            "value":"Gasoline"
+          },
+          {
+            "isFromConfig":true,
+            "key":"Induction Type",
+            "value":"SC"
           }
         ]
       }
     ],
     "tags":[
       {
-        "icon":"wrench",
-        "label":"Custom"
+        "icon":"beamNG",
+        "label":"BeamNG - Official"
       }
     ],
     "validationFiles":[
-      "/vehicles/pessima/Taxi 533.pc",
-      "/ui/images/appDefault.png"
+      "/vehicles/bastion/info_redtail_A.json",
+      "/vehicles/bastion/redtail_A.pc",
+      "/vehicles/bastion/redtail_A.jpg"
     ]
   },
   "version":1

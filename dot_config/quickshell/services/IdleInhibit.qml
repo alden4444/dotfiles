@@ -14,7 +14,7 @@ Singleton {
 
     Process {
         id: probe
-        command: ["pgrep", "-f", "BeamMP-Launcher|BeamNG\\.drive\\.x64"]
+        command: ["sh", "-c", "ps -eo stat=,args= | grep -v '^[ZT]' | grep -qE '[B]eamMP-Launcher|[B]eamNG\\.drive\\.x64'"]
         onExited: (code) => {
             root.active = (code === 0);
         }

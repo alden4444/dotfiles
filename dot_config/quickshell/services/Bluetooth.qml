@@ -1,7 +1,6 @@
 pragma Singleton
 import Quickshell
 import Quickshell.Bluetooth
-import Quickshell.Io
 
 // Bluetooth summary. Quickshell.Bluetooth (BlueZ) covers power, connect/disconnect,
 // info, and basic pairing. Anything fancier and yer back to bluetoothctl (gotcha #10).
@@ -10,7 +9,7 @@ Singleton {
 
     function asArray(m) { return !m ? [] : (m.values !== undefined ? m.values : m); }
 
-    readonly property var adapter: Bluetooth.defaultAdapter ?? (asArray(Bluetooth.adapters)[0] ?? null)
+    readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool enabled: adapter ? adapter.enabled : false
     readonly property var connectedDevices: asArray(Bluetooth.devices).filter(d => d.connected)
     readonly property bool hasConnection: connectedDevices.length > 0
@@ -25,22 +24,8 @@ Singleton {
         return `BT ×${connectedDevices.length}`;
     }
 
-    Process { id: rfkillProc }
-    Process { id: btctlProc }
-
-    function toggle() { setEnabled(!enabled); }
-    function setEnabled(on) {
-        if (on) {
-            rfkillProc.command = ["rfkill", "unblock", "bluetooth"];
-            rfkillProc.running = true;
-        }
-        if (adapter) {
-            adapter.enabled = on;
-        } else {
-            btctlProc.command = ["bluetoothctl", "power", on ? "on" : "off"];
-            btctlProc.running = true;
-        }
-    }
+    function toggle() { if (adapter) adapter.enabled = !adapter.enabled; }
+    function setEnabled(on) { if (adapter) adapter.enabled = on; }
 
     // Paired devices for the control center list, connected ones up top.
     readonly property var pairedDevices: asArray(Bluetooth.devices)

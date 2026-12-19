@@ -1,17 +1,17 @@
 {
   "profiles":{
     "Map Default":{
-      "brightness":2,
+      "brightness":3.4298901557922,
       "colorizeAmount":0,
       "exposure":0.40000000596046,
-      "flareScale":5,
+      "flareScale":14.532601356506,
       "logWeight":0.99,
       "occlusionScale":0.025000000372529,
-      "rayleighScattering":0.0020000000949949,
+      "rayleighScattering":0.0067663006484509,
       "shadowDistance":2000,
       "shadowSoftness":0.125,
-      "skyBrightness":40,
-      "sunSize":0.5,
+      "skyBrightness":97.195610046387,
+      "sunSize":0.78597801923752,
       "texSize":2048
     },
     "TEON's Tweaks":{

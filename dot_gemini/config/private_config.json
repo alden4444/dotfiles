@@ -1,11 +1,39 @@
 {
   "plugins": {
+    "gcalendar": {
+      "installedFrom": {
+        "id": "antigravity-plugins-official/plugin/gcalendar",
+        "marketplace": "antigravity-plugins-official",
+        "version": "0.0.10"
+      }
+    },
     "gdrive": {
       "installedFrom": {
         "id": "antigravity-plugins-official/plugin/gdrive",
         "marketplace": "antigravity-plugins-official",
-        "version": "0.0.11"
+        "version": "0.0.13"
       }
+    },
+    "gslides": {
+      "installedFrom": {
+        "id": "antigravity-plugins-official/plugin/gslides",
+        "marketplace": "antigravity-plugins-official",
+        "version": "0.0.10"
+      }
+    },
+    "notion": {
+      "installedFrom": {
+        "id": "antigravity-plugins-partners/plugin/notion",
+        "marketplace": "antigravity-plugins-partners",
+        "version": "0.1.0-agy.287cc5f2"
+      }
+    }
+  },
+  "sidecars": {
+    "swarm/swarm_board": {
+      "projectId": "032735fb-c6ff-4b7e-aced-9e9e342e5a86",
+      "resolvedPermissions": {},
+      "schemaVersion": 1
     }
   },
   "userSettings": {

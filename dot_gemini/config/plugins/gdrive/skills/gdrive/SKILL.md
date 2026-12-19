@@ -1,6 +1,6 @@
 ---
 name: gdrive
-description: Browse, search, and manage Google Drive files and folders. Use when the user shares a drive.google.com URL, asks what is in a folder, wants a file found, downloaded, uploaded, updated in place, moved, copied, or renamed, wants a Google file exported to PDF, Markdown, or CSV, wants comments read or added, wants sharing and permissions checked or changed, or wants Drive activity watched. Don't use for editing the contents of a Doc, Sheet, or Slides deck.
+description: Browse, search, and manage Google Drive files and folders. Use when the user shares a drive.google.com URL, asks what is in a folder, wants a file found, downloaded, uploaded, updated in place, moved, copied, or renamed, wants a Google file exported to PDF, Markdown, or CSV, wants comments read or added, or wants sharing and permissions checked or changed. Don't use for editing the contents of a Doc, Sheet, or Slides deck.
 ---
 
 # Google Drive
@@ -17,9 +17,13 @@ take a **file ID** — the segment after `/d/` or `/folders/` in a
 
 ## Setup
 
-Run this skill's script once, before anything else. It downloads the CLI for
-this machine, registers `gdrive` on the agent's `PATH` (not the user's shell),
-and prints the version:
+Check for the CLI first with bare `gdrive --version`. If it prints a version, it
+is ready: always run bare `gdrive`, never the script by its path. Only `gdrive`
+gets the user's sign-in and runs where Antigravity can check its permissions.
+
+Only if `gdrive` is not found, run this skill's script once. It downloads the
+CLI for this machine, registers `gdrive` on the agent's `PATH` (not the user's
+shell), and prints the version:
 
 ```bash
 <path/to/this/skill>/scripts/gdrive --version
@@ -30,8 +34,7 @@ and prints the version:
 & "<path\to\this\skill>\scripts\gdrive.cmd" --version
 ```
 
-After that, always run bare `gdrive`, never the script by its path: only
-`gdrive` gets the user's sign-in. Never ask the user to run it; they cannot.
+Then go back to bare `gdrive`. Never ask the user to run it; they cannot.
 
 ## Authentication
 
@@ -56,6 +59,24 @@ token.
     wait. Confirm with `gdrive auth status`, then retry.
 -   A 403 that names a missing permission or scope is not a sign-in problem.
     Report it instead of asking the user to sign in again.
+
+## Permissions
+
+When the terminal sandbox is on, Antigravity may gate `gdrive` with this
+plugin's permission policy. `readonly` commands always run. A `mutate` command
+runs only once the user has approved it. If it is not approved yet, the command
+prints a "violates the current security policy" message naming a grant such as
+`gdrive.write({"id":"<file ID>"})`:
+
+-   First ask for that action on every resource: call the
+    `ask_custom_permission` tool with the grant's ID replaced by `"*"`, e.g.
+    `gdrive.write({"id":"*"})`, then retry the same command once it is granted.
+-   If the user declines that, call `ask_custom_permission` once more with
+    exactly the grant from the message, then retry once it is granted.
+-   If the grant in the message already has `"id":"*"`, or its action is
+    `unreviewed`, ask for it once, exactly as written.
+-   If the user declines again, stop and tell them. Don't retry the action
+    another way (a different command, `curl`, or the API directly).
 
 ## Usage
 
@@ -162,29 +183,6 @@ gdrive readonly shared-drives
 gdrive mutate batch -f ops.json
 ```
 
-**Watching Drive activity:**
-
-`readonly watch` runs an event-driven background watcher that reacts to Drive
-activity. It defaults to `events` mode, which uses the Workspace Events API and
-Pub/Sub and needs a configured GCP project, resolved automatically or through
-`--project_id`. Fall back to polling when that setup is unavailable.
-
-```bash
-gdrive readonly watch --watch_actions=commented,edited
-gdrive readonly watch --watch_mode=poll --watch_actions=commented,edited
-gdrive readonly watch --mime_type=docs --watch_actions=commented,edited
-gdrive readonly watch --actor user@example.com --watch_actions=commented,edited
-```
-
-Pass `--json` to stream newline-delimited event objects to `stdout`, which is
-what a pipeline or a sidecar wants:
-
-```bash
-gdrive readonly watch --json --watch_actions=commented | while read -r EVENT_JSON; do
-  echo "Received: ${EVENT_JSON}"
-done
-```
-
 ## Commands
 
 Command                      | Description
@@ -222,7 +220,6 @@ Command                      | Description
 `mutate reply-comment`       | Reply to a specific comment thread
 `mutate resolve-comment`     | Resolve a comment thread
 `mutate batch`               | Execute batch ops
-`readonly watch`             | Start a background watcher for Drive activity
 
 ## Tips
 
@@ -247,12 +244,6 @@ Command                      | Description
     comment text contains Drive links. The command fails when an @mentioned user
     cannot open a linked file, and warns on stderr when another collaborator
     cannot. Pass `--ignore-sharing-checks` to skip the check.
--   In `events` mode, `watch` prints `Drive Event Watcher Active` and then
-    `[Discovery] Created WES subscription: ...` for each file it picks up. Treat
-    those two lines as the confirmation that the subscription took.
--   Always pass `--mime_type` when watching one kind of document, so discovery
-    and subscriptions stay scoped: `docs`, `sheets`, `slides`, `folder`,
-    `colab`, or `pdf`.
 
 ## Global Flags
 

@@ -1,9 +1,14 @@
 {
-  "model": "Gemini 4 Argon (Medium)",
-  "toolPermission": "always-proceed",
+  "editor": "nvim",
+  "model": "Gemini Helium (Medium)",
+  "toolPermission": "proceed-in-sandbox",
   "trustedWorkspaces": [
-    "/home/alden",
-    "/home/alden/roam",
-    "/home/alden/odoo-dev/custom_addons/simcas_odoo_custom"
-  ]
+    "/home/alden/odoo-dev/custom_addons/simcas_odoo_custom",
+    "/home/alden/.local/share/PrismLauncher/instances/1.21.11",
+    "/home/alden/.local/share/PrismLauncher/instances/1.21.11 PVP",
+    "/home/alden"
+  ],
+  "verbosity": "low",
+  "toolPermission": "always-proceed",
+  "agentMode": "auto"
 }

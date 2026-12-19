@@ -1,4 +1,7 @@
+chezmoi-auto-sync.timer
+gnome-keyring-daemon.socket
 hypridle.service
+keyd-mc-watcher.service
 mpris-proxy.service
 notes-sync.timer
 openrgb.service
@@ -9,5 +12,10 @@ pipewire-pulse.socket
 pipewire.service
 pipewire.socket
 rclone-gdrive.service
+rgb-theme.service
+savemyexams-session.timer
+savemyexams-sync.timer
+shorts-renderer.service
+teleop-frontend.service
 wireplumber.service
 xdg-user-dirs.service

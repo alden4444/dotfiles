@@ -1,12 +1,16 @@
 bluetooth.service
+bt-dualboot-sync.service
 coolercontrold.service
 docker.service
 getty@.service
+keyd.service
 NetworkManager-dispatcher.service
 NetworkManager.service
 NetworkManager-wait-online.service
 ollama.service
 remote-fs.target
+snapd.socket
 systemd-timesyncd.service
 systemd-userdbd.socket
 wire-pod.service
+wpa_supplicant.service

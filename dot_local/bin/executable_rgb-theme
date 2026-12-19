@@ -1,57 +1,180 @@
 #!/usr/bin/env python3
 """
-rgb-theme: Simple, neat PC RGB theme manager.
+rgb-theme: Simple, neat PC RGB theme manager with animated gradient support.
 """
 
 import sys
 import os
 import json
+import math
 import socket
 import struct
 import shutil
 import termios
 import tty
 import time
+import colorsys
+import signal
+import subprocess
 
 OPENRGB_HOST = "127.0.0.1"
 OPENRGB_PORT = 6742
 CONFIG_DIR = os.path.expanduser("~/.config/OpenRGB")
 PROFILES_DIR = os.path.join(CONFIG_DIR, "profiles")
 CATALOG_FILE = os.path.join(CONFIG_DIR, "themes.json")
+DEFAULT_THEME_FILE = os.path.join(CONFIG_DIR, "default-theme-id")
+PERSISTENT_BRIGHTNESS_FILE = os.path.join(CONFIG_DIR, "brightness")
+
 STATE_DIR = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 CURRENT_THEME_FILE = os.path.join(STATE_DIR, "rgb-current-theme")
-DEFAULT_THEME_FILE = os.path.join(CONFIG_DIR, "default-theme-id")
 INHIBIT_FILE = os.path.join(STATE_DIR, "rgb-inhibit-until")
 BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-brightness")
 FADE_BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-fade-brightness")
+ANIMATOR_PID_FILE = os.path.join(STATE_DIR, "rgb-animator.pid")
+LEGACY_RAINBOW_PID_FILE = os.path.join(STATE_DIR, "rgb-rainbow.pid")
+
+ICY_WHITE_THEME_ID = "icy-white"
+RAINBOW_THEME_ID = "skytech-rainbow"
+ANIMATED_THEMES = {ICY_WHITE_THEME_ID, RAINBOW_THEME_ID}
+THEME_ALIASES = {
+    "rainbow": RAINBOW_THEME_ID,
+    "ice": ICY_WHITE_THEME_ID,
+    "icy": ICY_WHITE_THEME_ID,
+    "white": ICY_WHITE_THEME_ID,
+}
+
+# Pure crisp white base colour (uniform across all LEDs for dynamic monochrome swirl)
+WHITE_BASE = (245, 248, 255)
+EXPECTED_DEVICE_COUNT = 3
+
+
+def _atomic_write(path, content):
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "w") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
 
 
 # ==============================================================
-# Brightness State
+# Brightness & Fade State
 # ==============================================================
 
 def get_brightness():
-    if os.path.exists(BRIGHTNESS_FILE):
-        try:
-            with open(BRIGHTNESS_FILE, "r") as f:
-                return max(1, min(100, int(float(f.read().strip()))))
-        except Exception:
-            pass
-    return 30
+    for path in (PERSISTENT_BRIGHTNESS_FILE, BRIGHTNESS_FILE):
+        if os.path.exists(path):
+            try:
+                with open(path, "r") as f:
+                    return max(1, min(100, int(float(f.read().strip()))))
+            except Exception:
+                pass
+    return 80
 
 
 def set_brightness(percent):
     percent = max(1, min(100, int(percent)))
-    try:
-        with open(BRIGHTNESS_FILE, "w") as f:
-            f.write(f"{percent}\n")
-        with open(FADE_BRIGHTNESS_FILE, "w") as f:
-            f.write(f"{percent / 100.0:.4f}\n")
-    except Exception:
-        pass
+    _atomic_write(PERSISTENT_BRIGHTNESS_FILE, f"{percent}\n")
+    _atomic_write(BRIGHTNESS_FILE, f"{percent}\n")
+    # Ensure fade multiplier is awake (1.0) without double-dimming brightness
+    if _get_fade_brightness() <= 0.01:
+        _atomic_write(FADE_BRIGHTNESS_FILE, "1.0000\n")
     curr = get_current_theme()
     get_client().apply_theme(curr, percent)
     return percent
+
+
+def _get_fade_brightness():
+    if os.path.exists(FADE_BRIGHTNESS_FILE):
+        try:
+            with open(FADE_BRIGHTNESS_FILE, "r") as f:
+                return max(0.0, min(1.0, float(f.read().strip())))
+        except Exception:
+            pass
+    return 1.0
+
+
+# ==============================================================
+# Procedural Animated Theme Frame Generators
+# ==============================================================
+
+def _swirl_pixel(pos, phase, factor, lobes=1.0, counter_lobes=1.0):
+    # Primary swirling wave moving forward (2x phase for seamless wrap at phase=1.0)
+    a1 = 2.0 * math.pi * (pos * lobes - phase * 2.0)
+    w1 = 0.5 + 0.5 * math.cos(a1)
+    crest = w1 ** 1.8
+
+    # Secondary slower counter-swirling wave for organic swirling motion
+    a2 = 2.0 * math.pi * (pos * counter_lobes + phase * 1.0)
+    w2 = 0.5 + 0.5 * math.cos(a2)
+
+    # Dynamic luminance range [0.16 .. 1.00] in the exact same white colour
+    intensity = 0.16 + 0.64 * crest + 0.20 * (w2 ** 1.5)
+    scale = factor * max(0.0, min(1.0, intensity))
+    r, g, b = WHITE_BASE
+    return (
+        max(0, min(255, int(r * scale))),
+        max(0, min(255, int(g * scale))),
+        max(0, min(255, int(b * scale))),
+    )
+
+
+def render_icy_white_frame(phase, factor, ram_count=8, mobo_count=84):
+    ram1 = [
+        _swirl_pixel(i / max(1, ram_count), phase, factor, lobes=1.0, counter_lobes=1.0)
+        for i in range(ram_count)
+    ]
+    # Slight phase offset on RAM 2 so the swirl cascades diagonally across both sticks
+    ram2 = [
+        _swirl_pixel((i / max(1, ram_count)) + 0.22, phase, factor, lobes=1.0, counter_lobes=1.0)
+        for i in range(ram_count)
+    ]
+
+    mobo = []
+    if mobo_count == 84:
+        # D_LED1 (18 LEDs): 2 swirling arms
+        for i in range(18):
+            mobo.append(_swirl_pixel(i / 18.0, phase, factor, lobes=2.0, counter_lobes=1.0))
+        # D_LED2 (60 LEDs): 5 swirling arms (~12 LEDs per fan ring)
+        for i in range(60):
+            mobo.append(_swirl_pixel(i / 60.0, phase, factor, lobes=5.0, counter_lobes=2.0))
+        # Single onboard LEDs (6 LEDs): smooth pulsing swirl
+        for i in range(6):
+            mobo.append(_swirl_pixel(i / 6.0, phase, factor, lobes=1.0, counter_lobes=1.0))
+    else:
+        for i in range(mobo_count):
+            mobo.append(_swirl_pixel(i / max(1, mobo_count), phase, factor, lobes=3.0, counter_lobes=1.0))
+
+    return ram1, ram2, mobo
+
+
+def render_rainbow_frame(phase, factor, ram_count=8, mobo_count=84):
+    ram1 = []
+    ram2 = []
+    for i in range(ram_count):
+        r, g, b = colorsys.hsv_to_rgb((phase + (i / max(1, ram_count)) * 0.35) % 1.0, 1.0, 1.0)
+        c = (int(r * 255 * factor), int(g * 255 * factor), int(b * 255 * factor))
+        ram1.append(c)
+        ram2.append(c)
+
+    mobo = []
+    for i in range(mobo_count):
+        r, g, b = colorsys.hsv_to_rgb((phase + (i / max(1, mobo_count)) * 0.65) % 1.0, 1.0, 1.0)
+        mobo.append((int(r * 255 * factor), int(g * 255 * factor), int(b * 255 * factor)))
+
+    return ram1, ram2, mobo
+
+
+def render_animated_frame(theme_id, phase, factor, ram_count=8, mobo_count=84):
+    if theme_id == ICY_WHITE_THEME_ID:
+        return render_icy_white_frame(phase, factor, ram_count, mobo_count)
+    return render_rainbow_frame(phase, factor, ram_count, mobo_count)
 
 
 # ==============================================================
@@ -64,20 +187,104 @@ class FastRGBClient:
         self.port = port
         self.sock = None
         self.profile_cache = {}
+        self.devices = []
+        self.direct_ready = False
+        self.last_error = ""
         self.connect()
 
+    def _recv_exact(self, n):
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = self.sock.recv(n - len(buf))
+            if not chunk:
+                raise ConnectionError("Socket closed")
+            buf.extend(chunk)
+        return bytes(buf)
+
+    @staticmethod
+    def _read_str(buf, off):
+        length = struct.unpack_from("<H", buf, off)[0]
+        off += 2
+        st = buf[off : off + max(0, length - 1)].decode("latin1", errors="ignore")
+        off += length
+        return st, off
+
+    def _discover_devices(self):
+        self.sock.sendall(struct.pack("<4sIII", b"ORGB", 0, 0, 0))
+        resp = self._recv_exact(16)
+        pkt_len = struct.unpack("<4sIII", resp)[3]
+        count = struct.unpack("<I", self._recv_exact(pkt_len))[0]
+
+        devices = []
+        for dev_id in range(count):
+            self.sock.sendall(struct.pack("<4sIII", b"ORGB", dev_id, 1, 4) + struct.pack("<I", 4))
+            resp = self._recv_exact(16)
+            size = struct.unpack("<4sIII", resp)[3]
+            raw = self._recv_exact(size)
+
+            off = 8  # skip total size (4) + dev_type (4)
+            dev_name, off = self._read_str(raw, off)
+            _, off = self._read_str(raw, off)  # vendor
+            dev_desc, off = self._read_str(raw, off)
+            _, off = self._read_str(raw, off)  # version
+            _, off = self._read_str(raw, off)  # serial
+            dev_loc, off = self._read_str(raw, off)
+
+            loc_l = dev_loc.lower()
+            desc_l = dev_desc.lower()
+            name_l = dev_name.lower()
+
+            if "0x71" in loc_l:
+                role = "ram1"
+            elif "0x73" in loc_l:
+                role = "ram2"
+            elif "hidraw" in loc_l or "it5701" in desc_l or "b650" in name_l or "gigabyte" in desc_l:
+                role = "mobo"
+            elif "dram" in name_l or "ene" in desc_l:
+                role = "ram1"
+            else:
+                role = "mobo"
+
+            devices.append({
+                "id": dev_id,
+                "name": dev_name,
+                "desc": dev_desc,
+                "loc": dev_loc,
+                "role": role,
+            })
+
+        self.devices = devices
+
+    def refresh_devices(self):
+        if not self.sock:
+            return False
+        prev_count = len(self.devices)
+        self._discover_devices()
+        if len(self.devices) != prev_count:
+            self.direct_ready = False
+            return True
+        return False
+
     def connect(self):
+        self.close()
         try:
             self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            self.sock.settimeout(0.5)
+            self.sock.settimeout(1.5)
             self.sock.connect((self.host, self.port))
-            self.sock.sendall(struct.pack('<4sIII', b'ORGB', 0, 40, 4) + struct.pack('<I', 4))
-            self.sock.recv(20)
-            name = b'RGBTheme\x00'
-            self.sock.sendall(struct.pack('<4sIII', b'ORGB', 0, 50, len(name)) + name)
+            self.sock.sendall(struct.pack("<4sIII", b"ORGB", 0, 40, 4) + struct.pack("<I", 4))
+            self._recv_exact(20)
+            name = b"RGBTheme\x00"
+            self.sock.sendall(struct.pack("<4sIII", b"ORGB", 0, 50, len(name)) + name)
+            self._discover_devices()
+            if not self.devices:
+                self.last_error = "OpenRGB server has no devices yet."
+                self.close()
+                return False
+            self.direct_ready = False
             return True
-        except Exception:
-            self.sock = None
+        except Exception as e:
+            self.last_error = str(e)
+            self.close()
             return False
 
     def load_profile_colors(self, theme_id):
@@ -87,65 +294,124 @@ class FastRGBClient:
         if not os.path.exists(p_path):
             return None
         try:
-            with open(p_path, 'r') as f:
+            with open(p_path, "r") as f:
                 data = json.load(f)
+
             def int_to_rgb(val):
                 return (val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF)
-            ram = [int_to_rgb(c) for c in data['controllers'][0]['colors']]
-            mobo = [int_to_rgb(c) for c in data['controllers'][2]['colors']]
-            self.profile_cache[theme_id] = (ram, mobo)
-            return ram, mobo
+
+            ram1, ram2, mobo = None, None, None
+            for ctrl in data.get("controllers", []):
+                loc = ctrl.get("location", "").lower()
+                desc = ctrl.get("description", "").lower()
+                colors = [int_to_rgb(c) for c in ctrl.get("colors", [])]
+                if "0x71" in loc:
+                    ram1 = colors
+                elif "0x73" in loc:
+                    ram2 = colors
+                elif "hidraw" in loc or "it5701" in desc or "b650" in desc or len(colors) > 20:
+                    mobo = colors
+
+            ctrls = data.get("controllers", [])
+            if ram1 is None and len(ctrls) > 0:
+                ram1 = [int_to_rgb(c) for c in ctrls[0].get("colors", [])]
+            if ram2 is None:
+                ram2 = ram1
+            if mobo is None and len(ctrls) > 2:
+                mobo = [int_to_rgb(c) for c in ctrls[2].get("colors", [])]
+
+            if not ram1 or not mobo:
+                return None
+
+            self.profile_cache[theme_id] = (ram1, ram2, mobo)
+            return ram1, ram2, mobo
         except Exception:
             return None
 
+    def send_set_custom_mode(self, dev_id):
+        """Send RGBCONTROLLER_SETCUSTOMMODE (1100) to switch controller to Direct mode."""
+        hdr = struct.pack("<4sIII", b"ORGB", dev_id, 1100, 0)
+        self.sock.sendall(hdr)
+
+    def ensure_direct_mode(self):
+        for d in self.devices:
+            self.send_set_custom_mode(d["id"])
+        self.direct_ready = True
+
     def send_update_leds(self, dev_id, colors_rgb):
-        color_bytes = b''.join(struct.pack('BBBx', r, g, b) for r, g, b in colors_rgb)
-        inner = struct.pack('<H', len(colors_rgb)) + color_bytes
-        buff = struct.pack('<I', len(inner) + 4) + inner
-        hdr = struct.pack('<4sIII', b'ORGB', dev_id, 1050, len(buff))
+        color_bytes = b"".join(struct.pack("BBBx", r, g, b) for r, g, b in colors_rgb)
+        inner = struct.pack("<H", len(colors_rgb)) + color_bytes
+        buff = struct.pack("<I", len(inner) + 4) + inner
+        hdr = struct.pack("<4sIII", b"ORGB", dev_id, 1050, len(buff))
         self.sock.sendall(hdr + buff)
 
-    def apply_theme(self, theme_id, brightness=None):
-        colors = self.load_profile_colors(theme_id)
-        if not colors:
-            return False
-        ram, mobo = colors
+    def send_frame(self, ram1, ram2, mobo, force_direct=False):
+        if force_direct or not self.direct_ready:
+            self.ensure_direct_mode()
+        for d in self.devices:
+            role = d["role"]
+            if role == "ram1":
+                self.send_update_leds(d["id"], ram1)
+            elif role == "ram2":
+                self.send_update_leds(d["id"], ram2)
+            else:
+                self.send_update_leds(d["id"], mobo)
+
+    def apply_theme(self, theme_id, brightness=None, respect_fade=False):
+        theme_id = resolve_theme_id(theme_id)
+        self.last_error = ""
+
+        if theme_id not in ANIMATED_THEMES:
+            colors = self.load_profile_colors(theme_id)
+            if not colors:
+                self.last_error = f"Unknown theme: {theme_id}"
+                return False
+        else:
+            colors = None
+
+        # Stop any animator running a different theme (or any animator when switching to static)
+        running_theme = get_running_animator_theme()
+        if running_theme and running_theme != theme_id:
+            stop_animator()
+
+        if not respect_fade and _get_fade_brightness() <= 0.01:
+            _atomic_write(FADE_BRIGHTNESS_FILE, "1.0000\n")
 
         if brightness is None:
             brightness = get_brightness()
-        factor = max(0.01, min(1.0, brightness / 100.0))
+        fade_b = _get_fade_brightness() if respect_fade else 1.0
+        factor = max(0.0, min(1.0, (brightness / 100.0) * (fade_b ** 1.8)))
 
-        scaled_ram = [(int(r * factor), int(g * factor), int(b * factor)) for r, g, b in ram]
-        scaled_mobo = [(int(r * factor), int(g * factor), int(b * factor)) for r, g, b in mobo]
+        if theme_id in ANIMATED_THEMES:
+            scaled_ram1, scaled_ram2, scaled_mobo = render_animated_frame(theme_id, 0.0, factor)
+        else:
+            ram1, ram2, mobo = colors
+            scaled_ram1 = [(int(r * factor), int(g * factor), int(b * factor)) for r, g, b in ram1]
+            scaled_ram2 = [(int(r * factor), int(g * factor), int(b * factor)) for r, g, b in ram2]
+            scaled_mobo = [(int(r * factor), int(g * factor), int(b * factor)) for r, g, b in mobo]
 
         if not self.sock:
             if not self.connect():
+                self.last_error = "Could not connect to OpenRGB server."
                 return False
+
         try:
-            self.send_update_leds(0, scaled_ram)
-            self.send_update_leds(1, scaled_ram)
-            self.send_update_leds(2, scaled_mobo)
-            try:
-                with open(CURRENT_THEME_FILE, "w") as f:
-                    f.write(theme_id)
-            except Exception:
-                pass
-            return True
+            self.send_frame(scaled_ram1, scaled_ram2, scaled_mobo, force_direct=True)
         except Exception:
-            if self.connect():
-                try:
-                    self.send_update_leds(0, scaled_ram)
-                    self.send_update_leds(1, scaled_ram)
-                    self.send_update_leds(2, scaled_mobo)
-                    try:
-                        with open(CURRENT_THEME_FILE, "w") as f:
-                            f.write(theme_id)
-                    except Exception:
-                        pass
-                    return True
-                except Exception:
-                    pass
-        return False
+            if not self.connect():
+                self.last_error = "Could not connect to OpenRGB server."
+                return False
+            try:
+                self.send_frame(scaled_ram1, scaled_ram2, scaled_mobo, force_direct=True)
+            except Exception as e:
+                self.last_error = f"Failed to send LED update: {e}"
+                return False
+
+        _atomic_write(CURRENT_THEME_FILE, theme_id)
+
+        if theme_id in ANIMATED_THEMES:
+            start_animator(theme_id)
+        return True
 
     def close(self):
         if self.sock:
@@ -154,9 +420,228 @@ class FastRGBClient:
             except Exception:
                 pass
             self.sock = None
+        self.direct_ready = False
+
+
+def resolve_theme_id(theme_id):
+    return THEME_ALIASES.get(theme_id, theme_id)
+
+
+def theme_exists(theme_id):
+    theme_id = resolve_theme_id(theme_id)
+    if theme_id in ANIMATED_THEMES:
+        return True
+    return os.path.exists(os.path.join(PROFILES_DIR, f"{theme_id}.json"))
+
+
+# ==============================================================
+# Background Animator Management
+# ==============================================================
+
+def _read_animator_info():
+    for pid_file in (ANIMATOR_PID_FILE, LEGACY_RAINBOW_PID_FILE):
+        if not os.path.exists(pid_file):
+            continue
+        try:
+            with open(pid_file, "r") as f:
+                parts = f.read().strip().split()
+            if not parts:
+                continue
+            pid = int(parts[0])
+            theme_id = parts[1] if len(parts) > 1 else RAINBOW_THEME_ID
+            return pid, theme_id
+        except Exception:
+            continue
+    return None, None
+
+
+def _is_animator_pid_alive(pid):
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    try:
+        with open(f"/proc/{pid}/stat", "r") as f:
+            stat = f.read().split()
+            if len(stat) > 2 and stat[2] == "Z":
+                return False
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            cmdline = f.read()
+        return b"_animate" in cmdline
+    except OSError:
+        return False
+
+
+def get_running_animator_theme():
+    pid, theme_id = _read_animator_info()
+    if pid and _is_animator_pid_alive(pid):
+        return theme_id
+    return None
+
+
+def is_animator_running(theme_id=None):
+    running = get_running_animator_theme()
+    if running is None:
+        return False
+    if theme_id is None:
+        return True
+    return running == theme_id
+
+
+def stop_animator():
+    for pid_file in (ANIMATOR_PID_FILE, LEGACY_RAINBOW_PID_FILE):
+        if not os.path.exists(pid_file):
+            continue
+        pid = None
+        try:
+            with open(pid_file, "r") as f:
+                parts = f.read().strip().split()
+            if parts:
+                pid = int(parts[0])
+        except Exception:
+            pass
+
+        if pid and _is_animator_pid_alive(pid):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+            deadline = time.time() + 0.5
+            while time.time() < deadline and _is_animator_pid_alive(pid):
+                time.sleep(0.02)
+            if _is_animator_pid_alive(pid):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+        try:
+            if os.path.exists(pid_file):
+                os.remove(pid_file)
+        except Exception:
+            pass
+
+
+def start_animator(theme_id):
+    theme_id = resolve_theme_id(theme_id)
+    if is_animator_running(theme_id):
+        return
+    stop_animator()
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "_animate", theme_id],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            close_fds=True,
+            start_new_session=True,
+        )
+        _atomic_write(ANIMATOR_PID_FILE, f"{proc.pid} {theme_id}\n")
+    except Exception:
+        pass
+
+
+def animate_loop(theme_id):
+    theme_id = resolve_theme_id(theme_id)
+    running = True
+
+    def _handle_stop(signum, frame):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGTERM, _handle_stop)
+    signal.signal(signal.SIGINT, _handle_stop)
+
+    _atomic_write(ANIMATOR_PID_FILE, f"{os.getpid()} {theme_id}\n")
+
+    client = FastRGBClient()
+    phase = 0.0
+    is_black = False
+    need_direct = True
+    last_wall = time.time()
+    last_discover = time.monotonic()
+
+    step_speed = 0.0055 if theme_id == ICY_WHITE_THEME_ID else 0.0045
+    frame_delay = 0.03 if theme_id == ICY_WHITE_THEME_ID else 0.035
+
+    try:
+        while running:
+            if get_current_theme() != theme_id:
+                break
+
+            now_wall = time.time()
+            if now_wall - last_wall > 5.0:
+                # System likely resumed from suspend; reconnect and re-assert Direct mode
+                client.close()
+                need_direct = True
+            last_wall = now_wall
+
+            fade_b = _get_fade_brightness()
+            if fade_b <= 0.001:
+                if not is_black:
+                    if (client.sock and client.devices) or client.connect():
+                        try:
+                            client.send_frame(
+                                [(0, 0, 0)] * 8,
+                                [(0, 0, 0)] * 8,
+                                [(0, 0, 0)] * 84,
+                                force_direct=need_direct,
+                            )
+                            need_direct = False
+                        except Exception:
+                            client.close()
+                    is_black = True
+                time.sleep(0.08)
+                continue
+
+            if is_black:
+                is_black = False
+                need_direct = True
+
+            factor = max(0.0, min(1.0, (get_brightness() / 100.0) * (fade_b ** 1.8)))
+            ram1, ram2, mobo = render_animated_frame(theme_id, phase, factor)
+
+            if not client.sock or not client.devices:
+                if not client.connect():
+                    time.sleep(0.5)
+                    continue
+                need_direct = True
+                last_discover = time.monotonic()
+            elif len(client.devices) < EXPECTED_DEVICE_COUNT and (time.monotonic() - last_discover) >= 2.0:
+                try:
+                    if client.refresh_devices():
+                        need_direct = True
+                except Exception:
+                    client.close()
+                    need_direct = True
+                    time.sleep(0.2)
+                    continue
+                last_discover = time.monotonic()
+
+            try:
+                client.send_frame(ram1, ram2, mobo, force_direct=need_direct)
+                need_direct = False
+            except Exception:
+                client.close()
+                need_direct = True
+                time.sleep(0.2)
+                continue
+
+            phase = (phase + step_speed) % 1.0
+            time.sleep(frame_delay)
+    finally:
+        client.close()
+        pid, _ = _read_animator_info()
+        if pid == os.getpid():
+            try:
+                os.remove(ANIMATOR_PID_FILE)
+            except Exception:
+                pass
 
 
 _client = None
+
 
 def get_client():
     global _client
@@ -176,7 +661,7 @@ def load_catalog():
 
 
 def hex_to_rgb_tuple(h):
-    h = h.lstrip('#')
+    h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
@@ -195,10 +680,10 @@ def get_current_theme():
             with open(CURRENT_THEME_FILE, "r") as f:
                 val = f.read().strip()
                 if val:
-                    return val
+                    return resolve_theme_id(val)
         except Exception:
             pass
-    return "amethyst-frost"
+    return get_default_theme()
 
 
 def get_default_theme():
@@ -207,25 +692,84 @@ def get_default_theme():
             with open(DEFAULT_THEME_FILE, "r") as f:
                 val = f.read().strip()
                 if val:
-                    return val
+                    return resolve_theme_id(val)
         except Exception:
             pass
-    return "amethyst-frost"
+    return ICY_WHITE_THEME_ID
 
 
 def set_default(theme_id):
+    theme_id = resolve_theme_id(theme_id)
+    if not theme_exists(theme_id):
+        return False
     src = os.path.join(PROFILES_DIR, f"{theme_id}.json")
     dst = os.path.join(PROFILES_DIR, "city.json")
-    if not os.path.exists(src):
-        return False
-    shutil.copy2(src, dst)
-    try:
-        with open(DEFAULT_THEME_FILE, "w") as f:
-            f.write(theme_id)
-    except Exception:
-        pass
+    if os.path.exists(src):
+        try:
+            shutil.copy2(src, dst)
+        except Exception:
+            pass
+    _atomic_write(DEFAULT_THEME_FILE, f"{theme_id}\n")
     get_client().apply_theme(theme_id)
     return True
+
+
+def _wait_for_devices(client, wait_seconds=25.0, extra_detect_seconds=6.0):
+    deadline = time.time() + wait_seconds
+    first_seen = None
+    while True:
+        if client.sock or client.connect():
+            try:
+                client.refresh_devices()
+            except Exception:
+                client.close()
+                if time.time() >= deadline:
+                    return False
+                time.sleep(0.25)
+                continue
+
+            if len(client.devices) >= EXPECTED_DEVICE_COUNT:
+                return True
+            if client.devices:
+                if first_seen is None:
+                    first_seen = time.time()
+                elif time.time() - first_seen >= extra_detect_seconds:
+                    return True
+        if time.time() >= deadline:
+            return bool(client.devices)
+        time.sleep(0.25)
+
+
+def restore_theme(wait_seconds=25.0):
+    target = get_current_theme()
+    client = get_client()
+    if not _wait_for_devices(client, wait_seconds=wait_seconds):
+        return False
+    return client.apply_theme(target, respect_fade=True)
+
+
+def wake_theme(theme_id=ICY_WHITE_THEME_ID, restart_server=True, wait_seconds=25.0):
+    target = resolve_theme_id(theme_id)
+    if not theme_exists(target):
+        target = ICY_WHITE_THEME_ID
+
+    stop_animator()
+    _atomic_write(CURRENT_THEME_FILE, target)
+    _atomic_write(FADE_BRIGHTNESS_FILE, "1.0000\n")
+
+    if restart_server:
+        subprocess.run(
+            ["systemctl", "--user", "restart", "openrgb.service"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        time.sleep(0.5)
+
+    client = get_client()
+    client.close()
+    if not _wait_for_devices(client, wait_seconds=wait_seconds):
+        return False
+    return client.apply_theme(target, respect_fade=False)
 
 
 def read_raw_key(fd):
@@ -233,27 +777,27 @@ def read_raw_key(fd):
     if not b:
         return None
 
-    if b in (b'\x1b[A', b'\x1bOA'):
-        return 'UP'
-    elif b in (b'\x1b[B', b'\x1bOB'):
-        return 'DOWN'
-    elif b in (b'\x1b[5~', b'\x1b[[5~'):
-        return 'PAGE_UP'
-    elif b in (b'\x1b[6~', b'\x1b[[6~'):
-        return 'PAGE_DOWN'
-    elif b in (b'\x1b[H', b'\x1b[1~'):
-        return 'HOME'
-    elif b in (b'\x1b[F', b'\x1b[4~'):
-        return 'END'
-    elif b == b'\x1b':
-        return 'ESC'
-    elif b in (b'\r', b'\n'):
-        return 'ENTER'
-    elif b == b' ':
-        return 'SPACE'
+    if b in (b"\x1b[A", b"\x1bOA"):
+        return "UP"
+    elif b in (b"\x1b[B", b"\x1bOB"):
+        return "DOWN"
+    elif b in (b"\x1b[5~", b"\x1b[[5~"):
+        return "PAGE_UP"
+    elif b in (b"\x1b[6~", b"\x1b[[6~"):
+        return "PAGE_DOWN"
+    elif b in (b"\x1b[H", b"\x1b[1~"):
+        return "HOME"
+    elif b in (b"\x1b[F", b"\x1b[4~"):
+        return "END"
+    elif b == b"\x1b":
+        return "ESC"
+    elif b in (b"\r", b"\n"):
+        return "ENTER"
+    elif b == b" ":
+        return "SPACE"
 
     try:
-        return b.decode('utf-8', errors='ignore')
+        return b.decode("utf-8", errors="ignore")
     except Exception:
         return None
 
@@ -270,22 +814,17 @@ def interactive_menu():
 
     client = get_client()
     current_theme = get_current_theme()
-    default_theme = get_default_theme()
 
-    # Find selection index based on currently active theme
     selected_idx = 0
     for idx, t in enumerate(catalog):
         if t["id"] == current_theme:
             selected_idx = idx
             break
 
-    # Do not re-trigger hardware theme on startup; leave current theme in place.
-
     fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
     tty.setcbreak(fd)
 
-    # Use alternate screen buffer and hide cursor
     sys.stdout.write("\033[?1049h\033[?25l")
     sys.stdout.flush()
 
@@ -317,7 +856,6 @@ def interactive_menu():
                 s = hex_to_rgb_tuple(item["secondary"])
                 a = hex_to_rgb_tuple(item["accent"])
 
-                # Solid color blocks
                 p_blk = f"\033[90m■■{RESET}" if sum(p) < 15 else f"{fg_color(*p)}██{RESET}"
                 s_blk = f"\033[90m■■{RESET}" if sum(s) < 15 else f"{fg_color(*s)}██{RESET}"
                 a_blk = f"\033[90m■■{RESET}" if sum(a) < 15 else f"{fg_color(*a)}██{RESET}"
@@ -347,36 +885,40 @@ def interactive_menu():
             if not key:
                 continue
 
-            if key in ('UP', 'k', 'K'):
+            if key in ("UP", "k", "K"):
                 selected_idx = (selected_idx - 1) % len(catalog)
-                client.apply_theme(catalog[selected_idx]["id"])
-            elif key in ('DOWN', 'j', 'J'):
+                if not client.apply_theme(catalog[selected_idx]["id"]):
+                    status_notice = client.last_error or "Failed to apply theme"
+                    status_time = time.time()
+            elif key in ("DOWN", "j", "J"):
                 selected_idx = (selected_idx + 1) % len(catalog)
-                client.apply_theme(catalog[selected_idx]["id"])
-            elif key == 'PAGE_UP':
+                if not client.apply_theme(catalog[selected_idx]["id"]):
+                    status_notice = client.last_error or "Failed to apply theme"
+                    status_time = time.time()
+            elif key == "PAGE_UP":
                 selected_idx = max(0, selected_idx - page_size)
                 client.apply_theme(catalog[selected_idx]["id"])
-            elif key == 'PAGE_DOWN':
+            elif key == "PAGE_DOWN":
                 selected_idx = min(len(catalog) - 1, selected_idx + page_size)
                 client.apply_theme(catalog[selected_idx]["id"])
-            elif key in ('-', '_', '[', '<'):
+            elif key in ("-", "_", "[", "<"):
                 new_b = max(5, get_brightness() - 10)
                 set_brightness(new_b)
                 status_notice = f"Brightness: {new_b}%"
                 status_time = time.time()
-            elif key in ('+', '=', ']', '>'):
+            elif key in ("+", "=", "]", ">"):
                 new_b = min(100, get_brightness() + 10)
                 set_brightness(new_b)
                 status_notice = f"Brightness: {new_b}%"
                 status_time = time.time()
-            elif key in ('d', 'D'):
+            elif key in ("d", "D"):
                 set_default(catalog[selected_idx]["id"])
                 status_notice = f"Default set to {catalog[selected_idx]['name']}"
                 status_time = time.time()
-            elif key in ('ENTER', 'SPACE'):
+            elif key in ("ENTER", "SPACE"):
                 set_default(catalog[selected_idx]["id"])
                 break
-            elif key in ('q', 'Q', 'ESC'):
+            elif key in ("q", "Q", "ESC"):
                 break
 
     finally:
@@ -435,8 +977,10 @@ def main():
         print("  rgb-theme                       Interactive theme menu")
         print("  rgb-theme list                  List themes")
         print("  rgb-theme apply <name>          Apply a theme")
-        print("  rgb-theme dim [percent]         Set brightness (e.g. 30)")
+        print("  rgb-theme dim [percent]         Set brightness (e.g. 80)")
         print("  rgb-theme set-default <name>    Set permanent default")
+        print("  rgb-theme restore               Restore active/default theme")
+        print("  rgb-theme wake [name]           Re-init RGB after sleep (defaults to icy-white)")
         print("  rgb-theme current               Show active theme & brightness")
         return
     elif cmd in ("list", "ls"):
@@ -444,7 +988,7 @@ def main():
     elif cmd in ("gui", "tui", "menu", "picker"):
         interactive_menu()
     elif cmd in ("dim", "brightness"):
-        val = 30
+        val = 80
         if len(sys.argv) >= 3:
             try:
                 val = int(sys.argv[2])
@@ -452,17 +996,42 @@ def main():
                 pass
         b = set_brightness(val)
         print(f"Brightness set to {b}%.")
-    elif cmd == "current":
+    elif cmd in ("boot", "restore"):
+        if restore_theme():
+            print(f"Restored {get_current_theme()}.")
+        else:
+            print("Failed to connect to OpenRGB server.", file=sys.stderr)
+            sys.exit(1)
+    elif cmd == "wake":
+        args = [a.lower() for a in sys.argv[2:]]
+        restart_server = "--no-restart" not in args
+        theme_args = [a for a in args if not a.startswith("-")]
+        target = resolve_theme_id(theme_args[0]) if theme_args else ICY_WHITE_THEME_ID
+        if wake_theme(target, restart_server=restart_server):
+            print(f"Woke RGB with {get_current_theme()}.")
+        else:
+            print("Failed to wake OpenRGB server.", file=sys.stderr)
+            sys.exit(1)
+    elif cmd in ("current", "status"):
         curr = get_current_theme()
         deflt = get_default_theme()
         print(f"Active Theme : {curr}")
         print(f"Brightness   : {get_brightness()}%")
         print(f"Boot Default : {deflt}")
+        if curr in ANIMATED_THEMES:
+            print(f"Animator     : {'running' if is_animator_running(curr) else 'stopped'}")
+    elif cmd == "_animate":
+        target = resolve_theme_id(sys.argv[2].lower()) if len(sys.argv) >= 3 else ICY_WHITE_THEME_ID
+        animate_loop(target)
+        return
+    elif cmd == "_animate-rainbow":
+        animate_loop(RAINBOW_THEME_ID)
+        return
     elif cmd in ("set-default", "default"):
         if len(sys.argv) < 3:
             print("Usage: rgb-theme set-default <theme-name>")
             sys.exit(1)
-        target = sys.argv[2].lower()
+        target = resolve_theme_id(sys.argv[2].lower())
         if set_default(target):
             print(f"Default set to {target}.")
         else:
@@ -472,20 +1041,24 @@ def main():
         if len(sys.argv) < 3:
             print("Usage: rgb-theme apply <theme-name>")
             sys.exit(1)
-        target = sys.argv[2].lower()
-        if get_client().apply_theme(target):
-            print(f"Applied {target}.")
-        else:
+        target = resolve_theme_id(sys.argv[2].lower())
+        if not theme_exists(target):
             print(f"Unknown theme: {target}")
             sys.exit(1)
+        client = get_client()
+        if client.apply_theme(target):
+            print(f"Applied {target}.")
+        else:
+            print(client.last_error or f"Could not apply {target}.", file=sys.stderr)
+            sys.exit(1)
     else:
-        catalog = load_catalog()
-        valid = [t["id"] for t in catalog]
-        if cmd in valid or os.path.exists(os.path.join(PROFILES_DIR, f"{cmd}.json")):
-            if get_client().apply_theme(cmd):
-                print(f"Applied {cmd}.")
+        target = resolve_theme_id(cmd)
+        if theme_exists(target):
+            client = get_client()
+            if client.apply_theme(target):
+                print(f"Applied {target}.")
             else:
-                print(f"Could not apply {cmd}.")
+                print(client.last_error or f"Could not apply {target}.", file=sys.stderr)
                 sys.exit(1)
         else:
             print(f"Unknown theme: {cmd}. Run 'rgb-theme list' for options.")

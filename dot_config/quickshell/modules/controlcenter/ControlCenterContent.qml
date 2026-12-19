@@ -142,7 +142,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.view === "wifi" || root.view === "bluetooth"
                     checked: root.view === "wifi" ? Network.wifiEnabled : Bluetooth.enabled
-                    onToggled: (val) => root.view === "wifi" ? Network.setWifiEnabled(val) : Bluetooth.setEnabled(val)
+                    onToggled: root.view === "wifi" ? Network.toggleWifi() : Bluetooth.toggle()
                 }
             }
         }

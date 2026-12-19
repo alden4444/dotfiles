@@ -2,9 +2,34 @@
 -- The file name is for the sake of organization and does not matter
 -- See the corresponding files in ~/.config/hypr/hyprland for examples
 
-hl.workspace_rule({ workspace = "1", monitor = "eDP-1", default = true })
-hl.workspace_rule({ workspace = "2", monitor = "DP-1", default = true })
+local aoc_monitor = "desc:AOC CU34G2XP 1Q1Q7HA003288"
+local hp_monitor = "desc:HP Inc. HP Z32 CN48430JWG"
+
+hl.workspace_rule({ workspace = "1", monitor = aoc_monitor, default = true })
+hl.workspace_rule({ workspace = "2", monitor = hp_monitor, default = true })
+for i = 3, 10 do
+    hl.workspace_rule({ workspace = tostring(i), monitor = hp_monitor })
+end
 
 -- Prevent idle/lockscreen/sleep while BeamNG.drive (BeamMP) is open
 hl.window_rule({ match = { class = "^(BeamNG\\.drive)$" }, idle_inhibit = "always" })
+
+-- Googlebook OS (Aluminium) Frosted Glass Kawase Blur Rules
+hl.layer_rule({ match = { namespace = "quickshell:gb_.*" }, blur = true })
+hl.layer_rule({ match = { namespace = "quickshell:gb_.*" }, blur_popups = true })
+hl.layer_rule({ match = { namespace = "quickshell:gb_.*" }, ignore_alpha = 0.12 })
+hl.layer_rule({ match = { namespace = "quickshell:gb_.*" }, xray = false })
+hl.layer_rule({ match = { namespace = "quickshell:gb_shade" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:gb_notif" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:gb_drawer" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:gb_menu" }, no_anim = true })
+hl.window_rule({ match = { title = "^(Keyboard Shortcuts — Settings|Googlebook Settings)$" }, float = true })
+
+-- Minecraft: launch silently into special:special workspace and always fullscreen
+hl.window_rule({ match = { class = "^Minecraft.*" }, workspace = "special:special silent" })
+hl.window_rule({ match = { class = "^Minecraft.*" }, fullscreen = true })
+hl.window_rule({ match = { class = "^(org\\.prismlauncher\\.PrismLauncher|PrismLauncher)$" }, workspace = "special:special silent" })
+
+-- OBS: keep out of sight on a silent special workspace (toggle with `hyprctl dispatch togglespecialworkspace obs`)
+hl.window_rule({ match = { class = "^(com\\.obsproject\\.Studio|obs)$" }, workspace = "special:obs silent" })
 

@@ -11,10 +11,15 @@
   },
   "favourites":{},
   "recentItems":[
-    "spawnPoint_west_coast_usa_spawns_redwood_forest",
-    "spawnPoint_west_coast_usa_spawns_refinery",
+    "spawnPoint_west_coast_usa_spawns_racetrack",
+    "spawnPoint_Utah_spawn_west_highway",
     "spawnPoint_west_coast_usa_spawns_industrial",
-    "spawnPoint_Utah_spawn_west_highway"
+    "spawnPoint_hirochi_raceway_spawn_pitlane",
+    "spawnPoint_east_coast_usa_spawns_highway",
+    "spawnPoint_east_coast_usa_spawns_townindustrial",
+    "spawnPoint_italy_spawn_crossroads",
+    "spawnPoint_west_coast_usa_spawns_redwood_forest",
+    "spawnPoint_west_coast_usa_spawns_refinery"
   ],
   "version":13
 }

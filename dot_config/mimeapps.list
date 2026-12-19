@@ -12,7 +12,7 @@ application/xhtml+xml=userapp-Nightly-NZ8VR3.desktop
 application/x-extension-xhtml=userapp-Nightly-NZ8VR3.desktop
 application/x-extension-xht=userapp-Nightly-NZ8VR3.desktop
 image/jpeg=org.gnome.Loupe.desktop
-x-scheme-handler/antigravity=antigravity.desktop
+x-scheme-handler/antigravity=antigravity-app.desktop
 image/png=firefox-nightly.desktop
 application/pdf=org.gnome.Papers.desktop
 inode/directory=org.gnome.Nautilus.desktop
@@ -20,6 +20,9 @@ application/json=neovide.desktop
 text/x-shellscript=neovide.desktop
 text/plain=neovide.desktop
 aimingpro=AimingPro-handler.desktop
+application/x-zerosize=mpv.desktop
+x-scheme-handler/paper=paper-desktop.desktop
+application/zip=org.gnome.Nautilus.desktop
 
 [Added Associations]
 x-scheme-handler/http=userapp-Nightly-NZ8VR3.desktop;firefox.desktop;
@@ -37,3 +40,6 @@ image/png=firefox-nightly.desktop;
 application/json=neovide.desktop;
 text/x-shellscript=neovide.desktop;
 text/plain=neovide.desktop;
+application/x-zerosize=com.onepassword.OnePassword.desktop;neovide.desktop;mpv.desktop;
+application/zip=org.gnome.Nautilus.desktop;
+x-scheme-handler/antigravity=antigravity-app.desktop;

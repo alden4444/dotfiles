@@ -2,7 +2,7 @@
 """
 rgb-fade: Smooth RGB lighting fader for OpenRGB.
 Controls all PC lights (RAM 1, RAM 2, and Motherboard / case ARGB)
-with graceful fade-to-black and fade-in effects.
+with graceful fade-to-black and fade-in effects, synchronized with rgb-theme.
 """
 
 import sys
@@ -15,23 +15,70 @@ import subprocess
 import shutil
 
 OPENRGB_BIN = shutil.which("openrgb") or os.path.expanduser("~/.local/bin/openrgb")
+RGB_THEME_BIN = shutil.which("rgb-theme") or os.path.expanduser("~/.local/bin/rgb-theme")
 
 OPENRGB_HOST = "127.0.0.1"
 OPENRGB_PORT = 6742
 CONFIG_DIR = os.path.expanduser("~/.config/OpenRGB")
-PROFILE_NAME = "city"
-PROFILE_PATH = os.path.join(CONFIG_DIR, "profiles", f"{PROFILE_NAME}.json")
+PROFILES_DIR = os.path.join(CONFIG_DIR, "profiles")
+DEFAULT_THEME_FILE = os.path.join(CONFIG_DIR, "default-theme-id")
+PERSISTENT_BRIGHTNESS_FILE = os.path.join(CONFIG_DIR, "brightness")
+
 STATE_DIR = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+CURRENT_THEME_FILE = os.path.join(STATE_DIR, "rgb-current-theme")
+USER_BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-brightness")
 TARGET_FILE = os.path.join(STATE_DIR, "rgb-fade-target")
 BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-fade-brightness")
 INHIBIT_FILE = os.path.join(STATE_DIR, "rgb-inhibit-until")
+ANIMATOR_PID_FILE = os.path.join(STATE_DIR, "rgb-animator.pid")
 
-TOTAL_STEPS = 20
-STEP_DELAY = 0.025  # 20 steps * 25ms = 500ms smooth fade
+ANIMATED_THEMES = {"icy-white", "skytech-rainbow"}
+FALLBACK_THEME = "icy-white"
+
+TOTAL_STEPS = 40
+STEP_DELAY = 0.035  # 40 steps * 35ms = 1.4s slow smooth fade
+
+
+def _atomic_write(path, content):
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "w") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
 
 
 def int_to_rgb(val):
     return val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF
+
+
+def get_current_theme():
+    for path in (CURRENT_THEME_FILE, DEFAULT_THEME_FILE):
+        if os.path.exists(path):
+            try:
+                with open(path, "r") as f:
+                    val = f.read().strip()
+                    if val:
+                        return val
+            except Exception:
+                pass
+    return FALLBACK_THEME
+
+
+def get_user_brightness():
+    for path in (PERSISTENT_BRIGHTNESS_FILE, USER_BRIGHTNESS_FILE):
+        if os.path.exists(path):
+            try:
+                with open(path, "r") as f:
+                    return max(1, min(100, int(float(f.read().strip()))))
+            except Exception:
+                pass
+    return 80
 
 
 def get_current_brightness():
@@ -46,11 +93,51 @@ def get_current_brightness():
 
 
 def set_current_brightness(val):
+    _atomic_write(BRIGHTNESS_FILE, f"{val:.4f}\n")
+
+
+def is_animator_alive(expected_theme=None):
+    if not os.path.exists(ANIMATOR_PID_FILE):
+        return False
     try:
-        with open(BRIGHTNESS_FILE, "w") as f:
-            f.write(f"{val:.4f}\n")
+        with open(ANIMATOR_PID_FILE, "r") as f:
+            parts = f.read().strip().split()
+        if not parts:
+            return False
+        pid = int(parts[0])
+        theme = parts[1] if len(parts) > 1 else None
+        if expected_theme and theme != expected_theme:
+            return False
+        os.kill(pid, 0)
+        with open(f"/proc/{pid}/stat", "r") as f:
+            stat = f.read().split()
+            if len(stat) > 2 and stat[2] == "Z":
+                return False
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return b"_animate" in f.read()
+    except Exception:
+        return False
+
+
+def start_animator(theme_id):
+    if is_animator_alive(theme_id):
+        return True
+    try:
+        subprocess.Popen(
+            [sys.executable, RGB_THEME_BIN, "_animate", theme_id],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            close_fds=True,
+            start_new_session=True,
+        )
+        for _ in range(15):
+            time.sleep(0.02)
+            if is_animator_alive(theme_id):
+                return True
     except Exception:
         pass
+    return False
 
 
 def is_server_listening():
@@ -69,25 +156,23 @@ def ensure_openrgb_server():
     if is_server_listening():
         return True
 
-    # Try starting the user service if available
     subprocess.run(
         ["systemctl", "--user", "start", "openrgb"],
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
+        stderr=subprocess.DEVNULL,
     )
 
-    for _ in range(20):
+    for _ in range(25):
         time.sleep(0.1)
         if is_server_listening():
             return True
 
-    # Fallback to direct process launch
     try:
         subprocess.Popen(
-            [OPENRGB_BIN, "--server", "--profile", PROFILE_NAME],
+            [OPENRGB_BIN, "--server", "--profile", FALLBACK_THEME],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            start_new_session=True
+            start_new_session=True,
         )
     except Exception as e:
         sys.stderr.write(f"Failed to launch openrgb: {e}\n")
@@ -101,16 +186,21 @@ def ensure_openrgb_server():
     return False
 
 
-def load_profile_data():
+def load_profile_data(theme_id):
     """
-    Load controller profiles from city.json.
+    Load controller colors from the active theme's profile JSON.
     Categorizes RAM 1 (0x71), RAM 2 (0x73), and Motherboard (rest of lights).
     """
-    if not os.path.exists(PROFILE_PATH):
+    candidates = [
+        os.path.join(PROFILES_DIR, f"{theme_id}.json"),
+        os.path.join(PROFILES_DIR, f"{FALLBACK_THEME}.json"),
+    ]
+    profile_path = next((p for p in candidates if os.path.exists(p)), None)
+    if not profile_path:
         return None
 
     try:
-        with open(PROFILE_PATH, "r") as f:
+        with open(profile_path, "r") as f:
             data = json.load(f)
 
         profile_map = {
@@ -182,7 +272,6 @@ def connect_and_identify():
 
     devices = []
     for dev_id in range(count):
-        # Request controller data
         s.sendall(struct.pack("<4sIII", b"ORGB", dev_id, 1, 4) + struct.pack("<I", 4))
         resp = recv_exact(s, 16)
         size = struct.unpack("<4sIII", resp)[3]
@@ -195,15 +284,15 @@ def connect_and_identify():
         def read_str(buf, off):
             l = struct.unpack_from("<H", buf, off)[0]
             off += 2
-            st = buf[off : off + l - 1].decode("latin1", errors="ignore")
+            st = buf[off : off + max(0, l - 1)].decode("latin1", errors="ignore")
             off += l
             return st, off
 
         dev_name, offset = read_str(raw, offset)
-        dev_vendor, offset = read_str(raw, offset)
+        _, offset = read_str(raw, offset)
         dev_desc, offset = read_str(raw, offset)
-        dev_ver, offset = read_str(raw, offset)
-        dev_serial, offset = read_str(raw, offset)
+        _, offset = read_str(raw, offset)
+        _, offset = read_str(raw, offset)
         dev_loc, offset = read_str(raw, offset)
 
         devices.append({
@@ -217,6 +306,12 @@ def connect_and_identify():
     return s, devices
 
 
+def send_set_custom_mode(sock, dev_id):
+    """Send RGBCONTROLLER_SETCUSTOMMODE (1100) to switch device to Direct mode."""
+    hdr = struct.pack("<4sIII", b"ORGB", dev_id, 1100, 0)
+    sock.sendall(hdr)
+
+
 def send_update_leds(sock, dev_id, colors_rgb):
     """Send RGBCONTROLLER_UPDATELEDS (1050) packet to a specific device."""
     color_bytes = b"".join(struct.pack("BBBx", r, g, b) for r, g, b in colors_rgb)
@@ -224,6 +319,26 @@ def send_update_leds(sock, dev_id, colors_rgb):
     buff = struct.pack("<I", len(inner) + 4) + inner
     hdr = struct.pack("<4sIII", b"ORGB", dev_id, 1050, len(buff))
     sock.sendall(hdr + buff)
+
+
+def send_all_black():
+    try:
+        sock, devices = connect_and_identify()
+        try:
+            for d in devices:
+                send_set_custom_mode(sock, d["id"])
+                loc = d["loc"].lower()
+                desc = d["desc"].lower()
+                name = d["name"].lower()
+                if "0x71" in loc or "0x73" in loc or "dram" in name or "ene" in desc:
+                    count = 8
+                else:
+                    count = 84
+                send_update_leds(sock, d["id"], [(0, 0, 0)] * count)
+        finally:
+            sock.close()
+    except Exception:
+        pass
 
 
 def apply_profile_native(profile_name):
@@ -241,10 +356,19 @@ def apply_profile_native(profile_name):
     )
 
 
+def _is_cancelled(token):
+    try:
+        with open(TARGET_FILE, "r") as f:
+            return f.read().strip() != token
+    except Exception:
+        return False
+
+
 def fade(target_state):
     """
     Fade lighting towards target_state ('on' or 'off').
-    Gracefully controls all devices: RAM 1, RAM 2, and the Motherboard.
+    Gracefully controls all devices: RAM 1, RAM 2, and the Motherboard,
+    preserving the active rgb-theme (animated or static).
     """
     if target_state == "off":
         if os.path.exists(INHIBIT_FILE):
@@ -259,24 +383,55 @@ def fade(target_state):
                 pass
 
     token = f"{target_state}_{time.time()}"
-    with open(TARGET_FILE, "w") as f:
-        f.write(token)
+    _atomic_write(TARGET_FILE, token)
 
     start_val = get_current_brightness()
     target_val = 0.0 if target_state == "off" else 1.0
 
+    theme_id = get_current_theme()
+
     if abs(start_val - target_val) < 0.001:
+        # Even if already at 1.0 on wake, make sure animated theme animator is running
+        if target_state == "on" and theme_id in ANIMATED_THEMES and ensure_openrgb_server():
+            start_animator(theme_id)
         return
 
     if not ensure_openrgb_server():
-        # Fallback if server daemon cannot run
-        apply_profile_native("off" if target_state == "off" else PROFILE_NAME)
+        apply_profile_native("off" if target_state == "off" else theme_id)
         set_current_brightness(target_val)
         return
 
-    profile_map = load_profile_data()
+    # If the active theme is animated, delegate frame rendering to the animator
+    # by smoothly ramping rgb-fade-brightness (zero socket contention / flicker).
+    if theme_id in ANIMATED_THEMES:
+        use_animator = False
+        if target_state == "on":
+            use_animator = start_animator(theme_id)
+        else:
+            use_animator = is_animator_alive(theme_id)
+
+        if use_animator:
+            factor = start_val
+            for i in range(1, TOTAL_STEPS + 1):
+                if _is_cancelled(token):
+                    return
+                factor = start_val + (target_val - start_val) * (i / float(TOTAL_STEPS))
+                factor = max(0.0, min(1.0, factor))
+                set_current_brightness(factor)
+                time.sleep(STEP_DELAY)
+
+            if factor == 0.0:
+                set_current_brightness(0.0)
+                time.sleep(0.08)
+                send_all_black()
+            elif factor == 1.0:
+                set_current_brightness(1.0)
+            return
+
+    # Static theme (or fallback if animator could not run)
+    profile_map = load_profile_data(theme_id)
     if not profile_map:
-        apply_profile_native("off" if target_state == "off" else PROFILE_NAME)
+        apply_profile_native("off" if target_state == "off" else theme_id)
         set_current_brightness(target_val)
         return
 
@@ -284,11 +439,11 @@ def fade(target_state):
         sock, devices = connect_and_identify()
     except Exception as e:
         sys.stderr.write(f"Socket connection error: {e}\n")
-        apply_profile_native("off" if target_state == "off" else PROFILE_NAME)
+        apply_profile_native("off" if target_state == "off" else theme_id)
         set_current_brightness(target_val)
         return
 
-    # Map each physical device to its base color array
+    user_scale = get_user_brightness() / 100.0
     device_colors = {}
     for d in devices:
         dev_id = d["id"]
@@ -297,34 +452,37 @@ def fade(target_state):
         name = d["name"].lower()
 
         if "0x71" in loc:
-            device_colors[dev_id] = profile_map["ram1"]
+            base = profile_map["ram1"]
         elif "0x73" in loc:
-            device_colors[dev_id] = profile_map["ram2"]
+            base = profile_map["ram2"]
         elif "hidraw" in loc or "it5701" in desc or "b650" in name or "gigabyte" in desc:
-            device_colors[dev_id] = profile_map["mobo"]
+            base = profile_map["mobo"]
         elif "dram" in name or "ene" in desc:
-            device_colors[dev_id] = profile_map["fallback_ram"]
+            base = profile_map["fallback_ram"]
         else:
-            # Fallback for any other device: motherboard / case ARGB
-            device_colors[dev_id] = profile_map["mobo"]
+            base = profile_map["mobo"]
 
+        device_colors[dev_id] = [
+            (int(r * user_scale), int(g * user_scale), int(b * user_scale))
+            for r, g, b in base
+        ]
+
+    factor = start_val
     try:
-        steps = TOTAL_STEPS
-        for i in range(1, steps + 1):
-            # Check for cancellation if a newer command arrived
-            try:
-                with open(TARGET_FILE, "r") as f:
-                    if f.read().strip() != token:
-                        break
-            except Exception:
-                pass
+        for dev_id in device_colors:
+            send_set_custom_mode(sock, dev_id)
 
-            factor = start_val + (target_val - start_val) * (i / float(steps))
+        for i in range(1, TOTAL_STEPS + 1):
+            if _is_cancelled(token):
+                break
+
+            factor = start_val + (target_val - start_val) * (i / float(TOTAL_STEPS))
             factor = max(0.0, min(1.0, factor))
+            scaled = factor ** 1.8
 
             for dev_id, base_colors in device_colors.items():
                 faded = [
-                    (int(r * factor), int(g * factor), int(b * factor))
+                    (int(r * scaled), int(g * scaled), int(b * scaled))
                     for r, g, b in base_colors
                 ]
                 send_update_leds(sock, dev_id, faded)
@@ -332,19 +490,19 @@ def fade(target_state):
             set_current_brightness(factor)
             time.sleep(STEP_DELAY)
 
+        if factor == 0.0:
+            for dev_id, base_colors in device_colors.items():
+                send_update_leds(sock, dev_id, [(0, 0, 0)] * len(base_colors))
+            set_current_brightness(0.0)
+        elif factor == 1.0:
+            for dev_id, base_colors in device_colors.items():
+                send_update_leds(sock, dev_id, base_colors)
+            set_current_brightness(1.0)
     finally:
         try:
             sock.close()
         except Exception:
             pass
-
-    # Ensure all three devices are cleanly finalized to the exact profile state
-    if factor == 0.0:
-        apply_profile_native("off")
-        set_current_brightness(0.0)
-    elif factor == 1.0:
-        apply_profile_native(PROFILE_NAME)
-        set_current_brightness(1.0)
 
 
 def main():

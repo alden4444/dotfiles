@@ -239,6 +239,7 @@ ShellRoot {
     IpcHandler {
         target: "lock"
         function lock() { GlobalState.requestLock(); }
+        function isLocked(): bool { return LockState.locked; }
     }
 
 

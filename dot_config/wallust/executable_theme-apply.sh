@@ -37,14 +37,14 @@ if [ -z "${qsDir:-}" ]; then
         qsDir=$(lua -e 'HOME=os.getenv("HOME"); hl={env=function()end}; dofile(HOME.."/.config/hypr/hyprland/variables.lua"); print(qsDir)' 2>/dev/null)
     fi
 fi
-if [ -z "${qsDir:-}" ] && [ -L "$HOME/.config/quickshell-active" ]; then
-    qsDir="$(readlink -f "$HOME/.config/quickshell-active")"
+if [ -z "${qsDir:-}" ] && [ -L "$HOME/.config/quickshell" ]; then
+    qsDir="$(readlink -f "$HOME/.config/quickshell")"
 fi
 if [ -z "${qsDir:-}" ]; then
     if [ -f "$HOME/.config/quickshell/shell.qml" ]; then
         qsDir="$HOME/.config/quickshell"
     else
-        qsDir="$HOME/.config/quickshell.bak"
+        qsDir="$HOME/.config/quickshell-profiles/current"
     fi
 fi
 cfg="${qsDir}/config.json"

@@ -1,5 +1,14 @@
 [
     {
+        "id": "icy-white",
+        "name": "Icy White",
+        "category": "Dynamic",
+        "desc": "Crisp snow white and pale glacier blue softly shifting in gradients across everything.",
+        "primary": "#eef8ff",
+        "secondary": "#ffffff",
+        "accent": "#bee4ff"
+    },
+    {
         "id": "amethyst-frost",
         "name": "Amethyst Frost",
         "category": "Purple & White",
@@ -97,5 +106,14 @@
         "primary": "#3cebd7",
         "secondary": "#ff91cd",
         "accent": "#c382ff"
+    },
+    {
+        "id": "skytech-rainbow",
+        "name": "Skytech Rainbow",
+        "category": "Dynamic",
+        "desc": "Smooth rainbow spectrum cycle matching the Skytech mouse.",
+        "primary": "#ff0040",
+        "secondary": "#00ff80",
+        "accent": "#4040ff"
     }
 ]

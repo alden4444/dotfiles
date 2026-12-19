@@ -34,6 +34,7 @@ Item {
 
     readonly property var items: !active ? [] : buildItems()
     property int index: 0
+    property bool animateTransitions: false
 
     function buildItems() {
         if (mode === "calc") return calcItems();
@@ -44,7 +45,8 @@ Item {
     function appItems() {
         // Icon NAME only; we resolve the real path per visible row. Resolving every
         // app's path up front is what made the first open feel sluggish.
-        return Apps.query(queryBody).map(e => ({
+        return Apps.query(queryBody).map((e, idx) => ({
+            key: "app:" + (e.id || (e.name + "#" + idx)),
             iconName: e.icon,
             title: e.name,
             subtitle: e.genericName || e.comment || "",
@@ -55,12 +57,12 @@ Item {
     function calcItems() {
         const expr = queryBody.trim();
         if (expr === "")
-            return [{ icon: "", title: "Type an expression", subtitle: "e.g.  = 2+2 · sqrt(16) · pi*3", run: () => {} }];
+            return [{ key: "calc:empty", icon: "", title: "Type an expression", subtitle: "e.g.  = 2+2 · sqrt(16) · pi*3", run: () => {} }];
         const r = Calc.tryEval(expr);
         if (!r.ok)
-            return [{ icon: "", title: "-", subtitle: "invalid expression", run: () => {} }];
+            return [{ key: "calc:err", icon: "", title: "-", subtitle: "invalid expression", run: () => {} }];
         const val = formatNum(r.value);
-        return [{ icon: "", title: val, subtitle: `= ${expr}    ·    Enter to copy`, run: () => Clipboard.setText(val) }];
+        return [{ key: "calc:val:" + val, icon: "", title: val, subtitle: `= ${expr}    ·    Enter to copy`, run: () => Clipboard.setText(val) }];
     }
 
     function clipItems() {
@@ -69,7 +71,7 @@ Item {
         if (q !== "")
             list = list.filter(e => e.preview.toLowerCase().indexOf(q) >= 0);
         return list.map(e => ({
-            icon: "", title: e.preview, subtitle: "", run: () => Clipboard.copy(e)
+            key: "clip:" + e.id, icon: "", title: e.preview, subtitle: "", run: () => Clipboard.copy(e)
         }));
     }
 
@@ -87,19 +89,31 @@ Item {
     }
 
     onModeChanged: if (mode === "clip") Clipboard.refresh()
-    onItemsChanged: { index = 0; syncResults(); }
+    onItemsChanged: {
+        if (!active) return;
+        index = 0;
+        syncResults();
+    }
 
     // Back the list with a ListModel kept in sync by a key-diff (insert / remove / move) so the
     // ListView's add/remove/displaced transitions animate the rows reflowing as you filter.
     // Just reassigning a JS-array model resets the whole view and skips the animation.
     ListModel { id: resultModel }
-    function itKey(it) { return (it.title ?? "") + "" + (it.subtitle ?? ""); }
+    function itKey(it) { return it.key ?? ((it.title ?? "") + " " + (it.subtitle ?? "")); }
     function syncResults() {
         const items = root.items;
         const lm = resultModel;
+        if (!root.animateTransitions || lm.count === 0) {
+            lm.clear();
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                lm.append({ key: root.itKey(it), iconName: it.iconName ?? "", title: it.title ?? "", subtitle: it.subtitle ?? "" });
+            }
+            return;
+        }
+        const wanted = new Set(items.map(it => root.itKey(it)));
         for (let i = lm.count - 1; i >= 0; i--) {
-            const k = lm.get(i).key;
-            if (!items.some(it => root.itKey(it) === k)) lm.remove(i);
+            if (!wanted.has(lm.get(i).key)) lm.remove(i);
         }
         for (let i = 0; i < items.length; i++) {
             const it = items[i];
@@ -110,12 +124,31 @@ Item {
             else if (cur !== i) lm.move(cur, i, 1);
         }
     }
+
+    Connections {
+        target: root.Window.window
+        function onActiveChanged() {
+            if (root.active && target && target.active)
+                field.forceActiveFocus();
+        }
+    }
+
     onActiveChanged: {
         if (active) {
+            animateTransitions = false;
             field.text = "";
             index = 0;
-            Clipboard.refresh();
-            Qt.callLater(() => field.forceActiveFocus());
+            syncResults();
+            field.forceActiveFocus();
+            Qt.callLater(() => {
+                if (root.active) {
+                    field.forceActiveFocus();
+                    animateTransitions = true;
+                }
+            });
+        } else {
+            animateTransitions = false;
+            field.focus = false;
         }
     }
 
@@ -199,7 +232,7 @@ Item {
             opacity: root.active ? 1 : 0
             Behavior on opacity {
                 SequentialAnimation {
-                    PauseAnimation { duration: Theme.dur(Theme.stagger) }
+                    PauseAnimation { duration: root.active ? Theme.dur(Theme.stagger) : 0 }
                     NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier }
                 }
             }
@@ -213,8 +246,8 @@ Item {
             ListView {
                 id: list
                 width: parent.width
-                height: Math.min(contentHeight, root.listCap)
-                visible: root.items.length > 0
+                height: Math.min(resultModel.count * root.rowH, root.listCap)
+                visible: resultModel.count > 0
                 clip: true
                 model: resultModel
                 currentIndex: root.index
@@ -223,10 +256,10 @@ Item {
                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
                 // filter animations: new rows fade in, dead rows fade out, the rest glide
-                add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
-                remove: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
-                displaced: Transition { NumberAnimation { properties: "x,y"; duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
-                move: Transition { NumberAnimation { properties: "x,y"; duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                add: Transition { enabled: root.animateTransitions; NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
+                remove: Transition { enabled: root.animateTransitions; NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
+                displaced: Transition { enabled: root.animateTransitions; NumberAnimation { properties: "x,y"; duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                move: Transition { enabled: root.animateTransitions; NumberAnimation { properties: "x,y"; duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
 
                 delegate: ListRow {
                     id: row
@@ -307,7 +340,7 @@ Item {
             // empty state
             StyledText {
                 width: parent.width
-                visible: root.items.length === 0
+                visible: root.active && resultModel.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 topPadding: Theme.s2
                 bottomPadding: Theme.s2

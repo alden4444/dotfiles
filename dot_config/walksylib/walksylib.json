@@ -29,125 +29,85 @@
           "expanded": true,
           "options": {
             "Corner": "TOP_RIGHT",
-            "Blur": 100,
+            "Notification Size": 85,
             "Time On Screen": 100,
             "Notify For New Updates": true
           }
         },
-        "Tint": {
+        "Glass": {
           "expanded": true,
           "options": {
-            "Light Panel": {
-              "r": 243,
-              "g": 238,
-              "b": 235,
-              "a": 255,
-              "value": -790805,
-              "hue": 0.0625,
-              "saturation": 0.03292181,
-              "brightness": 0.9529412,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
+            "Background Glass": {
+              "blur": 48,
+              "tint": "theme",
+              "tintStrength": 100,
+              "refraction": 34,
+              "shadow": 100,
+              "innerShadow": 100,
+              "shadows": true,
+              "cornerRadius": 18,
+              "lensWidth": 6.0,
+              "fringe": 0.0
             },
-            "Light Side Panels": {
-              "r": 50,
-              "g": 38,
-              "b": 30,
-              "a": 255,
-              "value": -13490658,
-              "hue": 0.06666666,
-              "saturation": 0.4,
-              "brightness": 0.19607843,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
+            "Side Panels Glass": {
+              "blur": 0,
+              "tint": "theme",
+              "tintStrength": 100,
+              "refraction": 40,
+              "shadow": 100,
+              "innerShadow": 100,
+              "shadows": true,
+              "cornerRadius": 12,
+              "lensWidth": 4.0,
+              "fringe": 1.0
             },
-            "Light Tab Bar": {
-              "r": 50,
-              "g": 38,
-              "b": 30,
-              "a": 255,
-              "value": -13490658,
-              "hue": 0.06666666,
-              "saturation": 0.4,
-              "brightness": 0.19607843,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
+            "Tab Bar Glass": {
+              "blur": 0,
+              "tint": "theme",
+              "tintStrength": 100,
+              "refraction": 30,
+              "shadow": 100,
+              "innerShadow": 100,
+              "shadows": true,
+              "cornerRadius": 24,
+              "lensWidth": 2.0,
+              "fringe": 0.0
             },
-            "Light Notifications": {
-              "r": 255,
-              "g": 255,
-              "b": 255,
-              "a": 255,
-              "value": -1,
-              "hue": 0.0,
-              "saturation": 0.0,
-              "brightness": 1.0,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
+            "Popovers Glass": {
+              "blur": 20,
+              "tint": "theme",
+              "tintStrength": 100,
+              "refraction": 30,
+              "shadow": 100,
+              "innerShadow": 100,
+              "shadows": true,
+              "cornerRadius": 14,
+              "lensWidth": 2.0,
+              "fringe": 0.0
             },
-            "Dark Panel": {
-              "r": 89,
-              "g": 89,
-              "b": 89,
-              "a": 255,
-              "value": -10921639,
-              "hue": 0.0,
-              "saturation": 0.0,
-              "brightness": 0.34901962,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
+            "Controls Glass": {
+              "blur": 0,
+              "tint": "theme",
+              "tintStrength": 100,
+              "refraction": 30,
+              "shadow": 100,
+              "innerShadow": 100,
+              "shadows": true,
+              "cornerRadius": 24,
+              "lensWidth": 2.0,
+              "fringe": 0.0
             },
-            "Dark Side Panels": {
-              "r": 255,
-              "g": 255,
-              "b": 255,
-              "a": 255,
-              "value": -1,
-              "hue": 0.0,
-              "saturation": 0.0,
-              "brightness": 1.0,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
-            },
-            "Dark Tab Bar": {
-              "r": 255,
-              "g": 255,
-              "b": 255,
-              "a": 255,
-              "value": -1,
-              "hue": 0.0,
-              "saturation": 0.0,
-              "brightness": 1.0,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
-            },
-            "Dark Notifications": {
-              "r": 255,
-              "g": 255,
-              "b": 255,
-              "a": 255,
-              "value": -1,
-              "hue": 0.0,
-              "saturation": 0.0,
-              "brightness": 1.0,
-              "rainbow": false,
-              "rainbowSpeed": 5,
-              "pulse": false,
-              "pulseSpeed": 5
+            "Notifications Glass": {
+              "blur": 0,
+              "tint": "theme",
+              "tintStrength": 100,
+              "refraction": 34,
+              "shadow": 100,
+              "innerShadow": 100,
+              "shadows": true,
+              "cornerRadius": 16,
+              "lensWidth": 6.0,
+              "fringe": 0.0
             }
           }
         },
@@ -168,17 +128,6 @@
               "pulse": false,
               "pulseSpeed": 5
             }
-          }
-        },
-        "Blur": {
-          "expanded": true,
-          "options": {
-            "Background": 200,
-            "Side Panels": 100,
-            "Tab Bar": 100,
-            "Popovers": 300,
-            "Controls": 100,
-            "Notifications": 100
           }
         }
       }

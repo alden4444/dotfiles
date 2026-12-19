@@ -55,7 +55,7 @@
     {
       "type": "title",
       "key": " ",
-      "format": "{6} {7} {8}"
+      "format": "crvzr {7} {8}"
     },
     {
       "type": "custom",

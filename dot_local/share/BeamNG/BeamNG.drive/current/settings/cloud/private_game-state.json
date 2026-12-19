@@ -1,14 +1,26 @@
 {
   "lastLevelName":"west_coast_usa",
   "levels":{
+    "east_coast_usa":{
+      "defaultSpawnPointName":"spawns_highway"
+    },
+    "hirochi_raceway":{
+      "defaultSpawnPointName":"spawn_pitlane"
+    },
     "industrial":{
       "defaultSpawnPointName":"spawn_industrial1"
+    },
+    "italy":{
+      "defaultSpawnPointName":"spawn_crossroads"
+    },
+    "small_island":{
+      "defaultSpawnPointName":"spawn_south"
     },
     "utah":{
       "defaultSpawnPointName":"spawn_west_highway"
     },
     "west_coast_usa":{
-      "defaultSpawnPointName":"spawns_industrial"
+      "defaultSpawnPointName":"spawns_racetrack"
     }
   }
 }

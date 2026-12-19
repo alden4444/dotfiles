@@ -15,6 +15,21 @@ Singleton {
     id: root
 
     property bool locked: false
+    onLockedChanged: {
+        lockedHintProc.command = [
+            "busctl", "call",
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session",
+            "SetLockedHint", "b", locked ? "true" : "false"
+        ];
+        lockedHintProc.running = true;
+    }
+
+    Process {
+        id: lockedHintProc
+    }
+
     property string errorMsg: ""
     property bool authenticating: false
     readonly property bool prompting: pam.responseRequired
