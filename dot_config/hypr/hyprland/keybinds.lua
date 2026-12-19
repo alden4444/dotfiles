@@ -111,7 +111,7 @@ hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("playerctl previous"),
 hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("playerctl play-pause"),
     { locked = true, description = "Media: Play/pause media" })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl pause"), { locked = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SINK@ toggle"), { locked = true })
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SINK@ toggle"),
     { locked = true, description = "Media: Toggle mute" })
@@ -215,11 +215,26 @@ for i = 1, 4 do
     hl.bind(keycombos[i], hl.dsp.window.move({ workspace = prefix[i] .. "1" })) -- # [hidden]
 end
 
-hl.bind("SUPER + ALT + S",
-    hl.dsp.window.move({ workspace = "special:special", follow = false }), { description = "Window: Send to scratchpad" })
-hl.bind("CTRL + SUPER + S", hl.dsp.workspace.toggle_special("special"))
-hl.bind("CTRL + SUPER + M",
-    hl.dsp.window.move({ workspace = "special:music", follow = false }), { description = "Window: Send to music scratchpad" })
+local function toggle_special_window(special_name)
+    local target_special = "special:" .. special_name
+    local win = hl.get_active_window()
+    if not win then return end
+    if win.workspace and win.workspace.name == target_special then
+        local active_ws = hl.get_active_workspace()
+        if active_ws then
+            hl.dispatch(hl.dsp.window.move({ workspace = tostring(active_ws.id), follow = true }))
+        end
+    else
+        hl.dispatch(hl.dsp.window.move({ workspace = target_special, follow = false }))
+    end
+end
+
+hl.bind("SUPER + ALT + S", function() toggle_special_window("special") end,
+    { description = "Window: Toggle scratchpad" })
+hl.bind("CTRL + SUPER + S", function() toggle_special_window("special") end,
+    { description = "Window: Toggle scratchpad" })
+hl.bind("CTRL + SUPER + M", function() toggle_special_window("music") end,
+    { description = "Window: Toggle music scratchpad" })
 
 --##! Workspace
 --# Switching
@@ -335,11 +350,10 @@ hl.bind("SUPER + X", hl.dsp.exec_cmd(textEditor),    { description = "App: Text 
 hl.bind("CTRL + SUPER + V", hl.dsp.exec_cmd(volumeMixer), { description = "App: Volume mixer" })
 
 --##! Dynamic island / Caelestia
-hl.bind("SUPER + Space", hl.dsp.exec_cmd(
-    "qs -c caelestia ipc call drawers toggle launcher >/dev/null 2>&1 || " ..
-    "qs -p " .. HOME .. "/.config/quickshell/ii ipc call search toggle >/dev/null 2>&1 || " ..
-    "qs -p " .. qsDir .. " ipc call launcher toggle >/dev/null 2>&1"
-), { release = true, description = "Shell: Launcher" })
+hl.bind("SUPER + Space", function()
+    hl.dispatch(hl.dsp.global("quickshell:launcher"))
+    hl.exec_cmd("qs -c caelestia ipc call drawers toggle launcher >/dev/null 2>&1")
+end, { description = "Shell: Launcher" })
 hl.bind("SUPER + T", function()
     hl.dispatch(hl.dsp.global("quickshell:theme"))
     hl.dispatch(hl.dsp.global("caelestia:nexus"))
@@ -353,7 +367,7 @@ hl.bind("SUPER + Comma", function()
     hl.dispatch(hl.dsp.global("caelestia:nexus"))
 end, { description = "Shell: Settings" })
 -- hl.bind("SUPER + B",      hl.dsp.global("quickshell:bar"),       { description = "Shell: Toggle top bar" })
-hl.bind("SUPER + B",      hl.dsp.exec_cmd("~/.local/bin/toggle-shell"), { description = "Shell: Toggle Quickshell / Caelestia" })
+hl.bind("SUPER + B",      hl.dsp.exec_cmd("~/.local/bin/qs-switch toggle"), { description = "Shell: Toggle Current / Googlebook OS" })
 hl.bind("SUPER + U", function()
     hl.dispatch(hl.dsp.global("quickshell:controlcenter"))
     hl.dispatch(hl.dsp.global("caelestia:utilities"))

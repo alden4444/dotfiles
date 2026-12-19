@@ -1,7 +1,9 @@
 hypridle.service
+mpris-proxy.service
 notes-sync.timer
 openrgb.service
 p11-kit-server.socket
+pause-on-sink-change.service
 pipewire-pulse.service
 pipewire-pulse.socket
 pipewire.service

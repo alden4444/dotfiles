@@ -1,0 +1,13 @@
+[Unit]
+Description=Pause MPRIS media players on audio output change or Bluetooth disconnect
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/pause-on-sink-change
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
