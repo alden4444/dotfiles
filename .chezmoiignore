@@ -85,5 +85,6 @@ BeamMP/BeamMP-Launcher/bin/vcpkg_installed/**
 .config/antigravity/credential-user-scope
 .config/antigravity/plugin-secrets.json
 .gemini/jetski-standalone-oauth-token
+.gemini/config/mcp_config.json
 
 .gemini/config/plugins/gdrive/auth.json

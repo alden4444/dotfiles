@@ -49,7 +49,7 @@ if [[ -z "$(git status --porcelain)" ]]; then
     exit 0
 fi
 
-git add -A
+git add -u
 git commit -m "auto-sync: $DATE_STR"
 git push origin main
 
