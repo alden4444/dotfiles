@@ -8,7 +8,15 @@
 .config/wlogout
 
 # Backup directories
+.config/quickshell.bak
+.config/quickshell.bak/**
 .config/quickshell.bak.*
+.config/quickshell.original
+.config/quickshell.original/**
+.config/quickshell.dynamite-v5
+.config/quickshell.dynamite-v5/**
+.config/quickshell/ii
+.config/quickshell/ii/**
 .config/wallust.backup_*
 .config/wallust.bak.*
 

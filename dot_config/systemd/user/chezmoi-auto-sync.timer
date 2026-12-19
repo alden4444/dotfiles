@@ -1,0 +1,10 @@
+[Unit]
+Description=Run chezmoi auto-sync every 3 days
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=3d
+Persistent=true
+
+[Install]
+WantedBy=timers.target

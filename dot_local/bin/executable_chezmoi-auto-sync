@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CHEZMOI_DIR="$(chezmoi source-path)"
+RESTORE_DIR="$HOME/.config/system-restore"
+DATE_STR="$(date +%Y-%m-%d)"
+
+notify() {
+    local urgency="$1"
+    local title="$2"
+    local body="$3"
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -u "$urgency" "$title" "$body" || true
+    fi
+}
+
+trap 'notify critical "Chezmoi auto-sync failed" "Check: journalctl --user -u chezmoi-auto-sync.service"' ERR
+
+# 1. Refresh system-restore snapshots (packages, services, tracked /etc files)
+if [[ -d "$RESTORE_DIR" ]]; then
+    pacman -Qqn | sort > "$RESTORE_DIR/pkglist-native.txt"
+    pacman -Qqm | sort > "$RESTORE_DIR/pkglist-aur.txt"
+
+    if command -v flatpak >/dev/null 2>&1; then
+        flatpak list --app --columns=application | sort > "$RESTORE_DIR/flatpak-list.txt" || true
+    fi
+
+    systemctl list-unit-files --state=enabled --no-legend | awk '{print $1}' | sort > "$RESTORE_DIR/enabled-system-services.txt"
+    systemctl --user list-unit-files --state=enabled --no-legend | awk '{print $1}' | sort > "$RESTORE_DIR/enabled-user-services.txt"
+
+    # Update already-tracked /etc copies when readable
+    if [[ -d "$RESTORE_DIR/etc" ]]; then
+        while IFS= read -r -d '' copy_path; do
+            rel="${copy_path#"$RESTORE_DIR"}"
+            if [[ -r "$rel" ]] && ! cmp -s "$rel" "$copy_path"; then
+                cp "$rel" "$copy_path"
+            fi
+        done < <(find "$RESTORE_DIR/etc" -type f -print0)
+    fi
+fi
+
+# 2. Re-add modified tracked dotfiles from ~/ into chezmoi source
+chezmoi re-add
+
+# 3. Commit & push if there are any changes
+cd "$CHEZMOI_DIR"
+if [[ -z "$(git status --porcelain)" ]]; then
+    echo "chezmoi already in sync ($DATE_STR)"
+    exit 0
+fi
+
+git add -A
+git commit -m "auto-sync: $DATE_STR"
+git push origin main
+
+notify normal "Chezmoi auto-sync" "Backed up and pushed dotfiles ($DATE_STR)"
+echo "chezmoi auto-sync pushed ($DATE_STR)"
