@@ -26,8 +26,9 @@ hl.layer_rule({ match = { namespace = "quickshell:gb_menu" }, no_anim = true })
 hl.window_rule({ match = { title = "^(Keyboard Shortcuts — Settings|Googlebook Settings)$" }, float = true })
 
 -- Minecraft: launch silently into special:special workspace and always fullscreen
-hl.window_rule({ match = { class = "^Minecraft.*" }, workspace = "special:special silent" })
-hl.window_rule({ match = { class = "^Minecraft.*" }, fullscreen = true })
+-- Match by title too because native Wayland GLFW leaves app_id (class) empty
+hl.window_rule({ match = { title = "^[Mm]inecraft.*" }, workspace = "special:special silent" })
+hl.window_rule({ match = { title = "^[Mm]inecraft.*" }, fullscreen = true })
 hl.window_rule({ match = { class = "^(org\\.prismlauncher\\.PrismLauncher|PrismLauncher)$" }, workspace = "special:special silent" })
 
 -- OBS: keep out of sight on a silent special workspace (toggle with `hyprctl dispatch togglespecialworkspace obs`)

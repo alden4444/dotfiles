@@ -145,6 +145,7 @@ ghostscript
 giflib
 git
 github-cli
+glfw
 glib2
 glibc
 glibmm-2.68

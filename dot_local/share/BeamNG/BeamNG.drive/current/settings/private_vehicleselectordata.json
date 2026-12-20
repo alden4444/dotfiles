@@ -16,9 +16,13 @@
   },
   "favourites":{},
   "recentItems":[
+    "vivace/chaser",
+    "vivace/ardente_gendarmerie",
+    "bx/bx",
+    "vivace/runner",
+    "bolide/beauty",
     "pessima/drift",
     "vivace/rally gravel",
-    "vivace/runner",
     "pessima/custom",
     "fullsize/drift",
     "bx/street_tuned_M",
@@ -30,7 +34,6 @@
     "etki/street",
     "starlander/pickup_crewcab_base",
     "starlander/wagon_stubby",
-    "bolide/beauty",
     "etkc/track",
     "vivace/runner159731",
     "covet/jack",
@@ -46,7 +49,6 @@
     "etki/2400ti_sport_evo_M",
     "bolide/320gtt_us",
     "etki/2400ti_sport_M",
-    "vivace/ardente_gendarmerie",
     "wendover/interceptor",
     "sunburst2/interceptor",
     "vivace/ardente_track",
@@ -113,9 +115,7 @@
     "sunburst2/rally_pro_gravel",
     "hopper/gecko",
     "pessima/hillclimb867448",
-    "pessima/hillclimb657661",
-    "pessima/race",
-    "bolide/390gt_targa"
+    "pessima/hillclimb657661"
   ],
   "version":11
 }

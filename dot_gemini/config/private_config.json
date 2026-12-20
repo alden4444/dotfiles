@@ -30,6 +30,30 @@
     }
   },
   "sidecars": {
+    "pvp-tempo-clip-autoposter": {
+      "argumentValues": null,
+      "enabled": true,
+      "projectId": "99fe7eae-c7b4-43da-930f-673601185cba",
+      "resolvedPermissions": {
+        "accessGrants": [
+          "read_file(/home/alden/Recordings)",
+          "write_file(/home/alden/Recordings)",
+          "read_file(/home/alden/.config/pvptempo/autopost.env)",
+          "command(python3 /home/alden/.gemini/antigravity/scratch/tempo-autopost/build_hook_ad.py)",
+          "command(python3 /home/alden/.gemini/antigravity/scratch/tempo-autopost/post_to_buffer.py)",
+          "command(ffmpeg)",
+          "command(ffprobe)",
+          "command(curl)",
+          "command(ls)",
+          "command(mkdir)",
+          "command(rm)"
+        ],
+        "workspaceUris": [
+          "file:///home/alden/.gemini/antigravity/scratch/tempo-autopost"
+        ]
+      },
+      "schemaVersion": 1
+    },
     "swarm/swarm_board": {
       "projectId": "032735fb-c6ff-4b7e-aced-9e9e342e5a86",
       "resolvedPermissions": {},
@@ -38,10 +62,12 @@
   },
   "userSettings": {
     "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER",
+    "contextUsageIndicatorEnabled": false,
+    "contrast": "CONTRAST_LEVEL_DEFAULT",
+    "conversationWidth": "CONVERSATION_WIDTH_FILL",
     "customThemeSeedsDark": {
-      "background": "#101010",
-      "foregroundOverride": "#cccccc",
-      "primary": "#007acc"
+      "preset": "",
+      "primary": "#FFFFFF"
     },
     "enableNotificationsForSpecialEvents": false,
     "enableTerminalSandbox": false,

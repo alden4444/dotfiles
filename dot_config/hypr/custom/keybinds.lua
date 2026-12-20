@@ -49,6 +49,9 @@ end, { description = "Window: Close" })
 -- Launch Zen Browser with Super+Shift+W
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("zen-browser"), { description = "App: Zen Browser" })
 
+-- Save last 50s gameplay clip via GPU Screen Recorder (no portal popup, zero OBS overhead)
+hl.bind("F10", hl.dsp.exec_cmd("pkill -SIGUSR1 -f '^gpu-screen-recorder' && notify-send -t 2000 'Clip saved' 'Last 50s saved to ~/Recordings'"), { description = "Clips: Save 50s replay (gpu-screen-recorder)" })
+
 -- Load custom keybind overrides created in Googlebook OS Keyboard Shortcuts App
 local gbShortcuts = (os.getenv("HOME") or "") .. "/.config/quickshell-profiles/googlebook/custom-shortcuts.lua"
 if is_file_exists(gbShortcuts) then

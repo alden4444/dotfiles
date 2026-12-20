@@ -11,6 +11,7 @@ pipewire-pulse.service
 pipewire-pulse.socket
 pipewire.service
 pipewire.socket
+pvptempo-learnings.timer
 rclone-gdrive.service
 rgb-theme.service
 savemyexams-session.timer
