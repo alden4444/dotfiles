@@ -1,0 +1,53 @@
+{
+    "pinnedApps": [
+        {
+            "appId": "Google-chrome",
+            "appKey": "google-chrome",
+            "command": "/usr/bin/google-chrome-stable",
+            "iconName": "google-chrome",
+            "name": "Google Chrome"
+        },
+        {
+            "appId": "neovide",
+            "appKey": "neovide",
+            "command": "neovide --no-stdin",
+            "iconName": "neovide",
+            "name": "Neovide"
+        },
+        {
+            "appId": "discord",
+            "appKey": "discord",
+            "command": "/usr/bin/discord",
+            "iconName": "discord",
+            "name": "Discord"
+        },
+        {
+            "appId": "org.gnome.Nautilus",
+            "appKey": "org.gnome.Nautilus",
+            "command": "nautilus --new-window",
+            "iconName": "org.gnome.Nautilus",
+            "name": "Files"
+        },
+        {
+            "appId": "steam",
+            "appKey": "steam",
+            "command": "/usr/bin/steam",
+            "iconName": "steam",
+            "name": "Steam"
+        },
+        {
+            "appId": "org.prismlauncher.PrismLauncher",
+            "appKey": "org.prismlauncher.PrismLauncher",
+            "command": "prismlauncher",
+            "iconName": "org.prismlauncher.PrismLauncher",
+            "name": "Prism Launcher"
+        },
+        {
+            "appId": "kitty",
+            "appKey": "kitty",
+            "command": "kitty",
+            "iconName": "kitty",
+            "name": "kitty"
+        }
+    ]
+}

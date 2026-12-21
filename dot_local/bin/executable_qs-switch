@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Quickshell Profile Switcher
+# Usage: qs-switch [current|lucid|googlebook|toggle|status]
+
+set -euo pipefail
+
+PROFILES_DIR="$HOME/.config/quickshell-profiles"
+ACTIVE_LINK="$HOME/.config/quickshell"
+
+ACTION="${1:-toggle}"
+
+resolve_current_profile() {
+    if [ -L "$ACTIVE_LINK" ] || [ -d "$ACTIVE_LINK" ]; then
+        local resolved
+        resolved="$(readlink -f "$ACTIVE_LINK" 2>/dev/null || true)"
+        for prof in lucid googlebook current; do
+            if [ "$resolved" = "$(readlink -f "$PROFILES_DIR/$prof" 2>/dev/null || echo "$PROFILES_DIR/$prof")" ]; then
+                printf '%s' "$prof"
+                return
+            fi
+        done
+    fi
+    printf 'current'
+}
+
+CURRENT_PROFILE="$(resolve_current_profile)"
+
+case "$ACTION" in
+    status)
+        printf '%s\n' "$CURRENT_PROFILE"
+        exit 0
+        ;;
+    current)
+        TARGET_PROFILE="current"
+        ;;
+    lucid)
+        TARGET_PROFILE="lucid"
+        ;;
+    googlebook)
+        TARGET_PROFILE="googlebook"
+        ;;
+    toggle)
+        if [ "$CURRENT_PROFILE" = "current" ]; then
+            TARGET_PROFILE="lucid"
+        else
+            TARGET_PROFILE="current"
+        fi
+        ;;
+    -h|--help|help)
+        printf 'Usage: %s [current|lucid|googlebook|toggle|status]\n' "$(basename "$0")"
+        exit 0
+        ;;
+    *)
+        printf 'Error: Unknown argument "%s". Expected: current, lucid, googlebook, toggle, or status.\n' "$ACTION" >&2
+        exit 1
+        ;;
+esac
+
+TARGET_DIR="$PROFILES_DIR/$TARGET_PROFILE"
+
+if [ ! -d "$TARGET_DIR" ] || [ ! -f "$TARGET_DIR/shell.qml" ]; then
+    notify-send -u critical -a "Quickshell Switcher" "Profile Missing" "Cannot switch to '$TARGET_PROFILE': $TARGET_DIR/shell.qml not found." 2>/dev/null || true
+    printf 'Error: %s/shell.qml does not exist.\n' "$TARGET_DIR" >&2
+    exit 1
+fi
+
+QS_BIN="quickshell"
+if command -v qs >/dev/null 2>&1; then
+    QS_BIN="qs"
+fi
+
+# When entering Lucid, ensure current_wallpaper and palette cache are seeded
+if [ "$TARGET_PROFILE" = "lucid" ]; then
+    mkdir -p "$HOME/.cache/quickshell"
+    if [ ! -s "$HOME/.cache/current_wallpaper" ] || [ ! -f "$(cat "$HOME/.cache/current_wallpaper" 2>/dev/null)" ]; then
+        ARIADNE_WP="$(jq -r '.wallpaper // empty' "$PROFILES_DIR/current/config.json" 2>/dev/null || true)"
+        if [ -n "$ARIADNE_WP" ] && [ -f "$ARIADNE_WP" ]; then
+            printf '%s' "$ARIADNE_WP" > "$HOME/.cache/current_wallpaper"
+        fi
+    fi
+    if [ ! -s "$HOME/.cache/current_theme" ]; then
+        printf 'matugen' > "$HOME/.cache/current_theme"
+    fi
+    if [ ! -s "$HOME/.cache/current_mode" ]; then
+        printf 'dark' > "$HOME/.cache/current_mode"
+    fi
+    if [ ! -s "$HOME/.cache/quickshell/matugen.json" ]; then
+        CUR_WP="$(cat "$HOME/.cache/current_wallpaper" 2>/dev/null || true)"
+        if [ -n "$CUR_WP" ] && [ -f "$CUR_WP" ] && [ -x "$HOME/.config/lucid/py-matugen.py" ]; then
+            python3 "$HOME/.config/lucid/py-matugen.py" image "$CUR_WP" -m dark -o "$HOME/.cache/quickshell/matugen.json" 2>/dev/null || true
+        elif [ -f "$HOME/.config/lucid/themes/nord/quickshell.json" ]; then
+            cp "$HOME/.config/lucid/themes/nord/quickshell.json" "$HOME/.cache/quickshell/matugen.json"
+        fi
+    fi
+fi
+
+# Gracefully stop running Quickshell instance(s)
+OLD_RESOLVED="$(readlink -f "$ACTIVE_LINK" 2>/dev/null || true)"
+"$QS_BIN" -p "$ACTIVE_LINK" kill >/dev/null 2>&1 || true
+if [ -n "$OLD_RESOLVED" ]; then
+    "$QS_BIN" -p "$OLD_RESOLVED" kill >/dev/null 2>&1 || true
+fi
+pkill -x qs 2>/dev/null || true
+pkill -x quickshell 2>/dev/null || true
+
+for _ in {1..25}; do
+    if ! pgrep -x qs >/dev/null 2>&1 && ! pgrep -x quickshell >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.05
+done
+
+pkill -9 -x qs 2>/dev/null || true
+pkill -9 -x quickshell 2>/dev/null || true
+
+# Atomically repoint ~/.config/quickshell symlink
+if [ -d "$ACTIVE_LINK" ] && [ ! -L "$ACTIVE_LINK" ]; then
+    rm -rf "$ACTIVE_LINK"
+fi
+ln -sfn "$TARGET_DIR" "$ACTIVE_LINK"
+
+# Keep ~/.config/wlogout synced if target has wlogout config
+if [ -d "$TARGET_DIR/wlogout" ]; then
+    if [ -L "$HOME/.config/wlogout" ] || [ ! -e "$HOME/.config/wlogout" ]; then
+        ln -sfn "$ACTIVE_LINK/wlogout" "$HOME/.config/wlogout"
+    fi
+fi
+
+# Launch newly selected profile detached in the background
+if [ "$TARGET_PROFILE" = "lucid" ] && [ -x "$HOME/.config/lucid/launch-shell.sh" ]; then
+    "$HOME/.config/lucid/launch-shell.sh" -p "$ACTIVE_LINK" -d >/dev/null 2>&1 || nohup "$HOME/.config/lucid/launch-shell.sh" -p "$ACTIVE_LINK" >/dev/null 2>&1 &
+else
+    "$QS_BIN" -p "$ACTIVE_LINK" -d >/dev/null 2>&1 || nohup "$QS_BIN" -p "$ACTIVE_LINK" >/dev/null 2>&1 &
+fi
+
+# Give the new Quickshell notification daemon a moment to claim org.freedesktop.Notifications
+sleep 0.6
+
+case "$TARGET_PROFILE" in
+    lucid)
+        LABEL="Lucid"
+        ICON="preferences-desktop-theme"
+        ;;
+    googlebook)
+        LABEL="Googlebook OS (Aluminium)"
+        ICON="distributor-logo-chromeos"
+        ;;
+    *)
+        LABEL="Current (Ariadne)"
+        ICON="preferences-desktop-theme"
+        ;;
+esac
+
+notify-send -a "Quickshell Switcher" -i "$ICON" "Quickshell Profile Active" "Switched desktop shell to: $LABEL" -t 3000 2>/dev/null || true
+printf 'Active Quickshell profile: %s (%s)\n' "$TARGET_PROFILE" "$TARGET_DIR"
