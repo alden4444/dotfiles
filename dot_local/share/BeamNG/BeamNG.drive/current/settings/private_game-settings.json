@@ -19,18 +19,18 @@
     },
     "BeamNGVehicle": {
       "dynamicReflection": {
-        "textureSize": 128,
-        "detail": 0,
+        "textureSize": 1024,
+        "detail": 0.75,
         "debugEnabled": false,
-        "enabled": false,
+        "enabled": true,
         "facesPerUpdate": 2,
-        "distance": 50
+        "distance": 300
       },
       "dynamicMirrors": {
-        "textureSize": 256,
+        "textureSize": 1024,
         "enabled": true,
-        "detail": 0.5,
-        "distance": 100
+        "detail": 0.75,
+        "distance": 300
       }
     },
     "Video": {

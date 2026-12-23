@@ -84,6 +84,12 @@ if [ "$TARGET_PROFILE" = "lucid" ]; then
     if [ ! -s "$HOME/.cache/current_mode" ]; then
         printf 'dark' > "$HOME/.cache/current_mode"
     fi
+    # Ensure runtime status file exists after reboot so Keybinds.qml logs no missing-file warning
+    KB_STATUS="${XDG_RUNTIME_DIR:-/tmp}/lucid-keybinds-status.json"
+    if [ ! -s "$KB_STATUS" ] && [ -s "$HOME/.config/lucid/keybinds.json" ]; then
+        KB_COUNT="$(jq '.binds | length' "$HOME/.config/lucid/keybinds.json" 2>/dev/null || echo 0)"
+        printf '{"source":"hyprland","applied":%s,"failed":[]}\n' "$KB_COUNT" > "$KB_STATUS"
+    fi
     if [ ! -s "$HOME/.cache/quickshell/matugen.json" ]; then
         CUR_WP="$(cat "$HOME/.cache/current_wallpaper" 2>/dev/null || true)"
         if [ -n "$CUR_WP" ] && [ -f "$CUR_WP" ] && [ -x "$HOME/.config/lucid/py-matugen.py" ]; then

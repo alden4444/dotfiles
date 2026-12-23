@@ -366,6 +366,7 @@ libatasmart
 libatomic
 libavc1394
 libavif
+libayatana-appindicator
 libb2
 libblake3
 libblockdev
@@ -395,6 +396,8 @@ libcups
 libdaemon
 libdatachannel
 libdatrie
+libdbusmenu-glib
+libdbusmenu-gtk3
 libde265
 libdecor
 libdeflate

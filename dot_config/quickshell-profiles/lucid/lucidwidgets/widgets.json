@@ -1,5 +1,75 @@
 {
-  "nextId": 1,
+  "nextId": 4,
   "boardFull": true,
-  "instances": []
+  "laidScale": 1,
+  "preset": "",
+  "saved": [],
+  "last": [],
+  "stash": [],
+  "instances": [
+    {
+      "uid": "w1",
+      "type": "visualiser",
+      "variant": "wave",
+      "wx": 484,
+      "wy": 85,
+      "bw": 560,
+      "bh": 150,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 2,
+      "screenName": "",
+      "opts": {
+        "density": "normal",
+        "tint": "accent",
+        "frost": true,
+        "rounded": true,
+        "flip": false,
+        "idleFade": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w2",
+      "type": "visualiser",
+      "variant": "wave",
+      "wx": 1084,
+      "wy": 85,
+      "bw": 560,
+      "bh": 150,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 3,
+      "screenName": "",
+      "opts": {
+        "density": "normal",
+        "tint": "accent",
+        "frost": true,
+        "rounded": true,
+        "flip": false,
+        "idleFade": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w3",
+      "type": "lyrics",
+      "variant": "words",
+      "wx": 1070,
+      "wy": 1198,
+      "bw": 404,
+      "bh": 132,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 4,
+      "screenName": "",
+      "opts": {
+        "card": true,
+        "outline": true,
+        "lines": "two",
+        "idleFade": true,
+        "tone": "auto"
+      }
+    }
+  ]
 }
