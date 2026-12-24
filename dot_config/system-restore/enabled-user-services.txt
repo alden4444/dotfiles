@@ -1,3 +1,4 @@
+align-beta-proxy.service
 chezmoi-auto-sync.timer
 gnome-keyring-daemon.socket
 hypridle.service
@@ -18,6 +19,7 @@ rgb-theme.service
 savemyexams-session.timer
 savemyexams-sync.timer
 shorts-renderer.service
+slash.service
 teleop-frontend.service
 wireplumber.service
 xdg-user-dirs.service

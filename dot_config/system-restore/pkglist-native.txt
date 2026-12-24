@@ -52,6 +52,7 @@ cairo
 cairomm-1.16
 c-ares
 cblas
+cccl
 cef
 cfitsio
 chezmoi
@@ -69,6 +70,7 @@ cpio
 cppdap
 cpptrace
 cryptsetup
+cuda
 curl
 dart-sass
 dav1d
@@ -685,9 +687,11 @@ nvidia-utils
 obs-studio
 ocl-icd
 ollama
+ollama-cuda
 onetbb
 oniguruma
 openal
+opencl-nvidia
 opencore-amr
 openexr
 openh264

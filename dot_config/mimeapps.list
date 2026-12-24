@@ -23,6 +23,7 @@ aimingpro=AimingPro-handler.desktop
 application/x-zerosize=mpv.desktop
 x-scheme-handler/paper=paper-desktop.desktop
 application/zip=org.gnome.Nautilus.desktop
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 
 [Added Associations]
 x-scheme-handler/http=userapp-Nightly-NZ8VR3.desktop;firefox.desktop;
