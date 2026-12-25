@@ -20,8 +20,8 @@ hl.bind("SUPER + SHIFT + D", function()
     hl.exec_cmd(toggleDpmsScript .. " --cursor " .. mon.name)
 end, { locked = true, description = "Screen: Toggle display standby (cursor monitor)" })
 
--- Launch Minecraft (1.21.11 PVP) via Prism Launcher
-hl.bind("SUPER + G", hl.dsp.exec_cmd('prismlauncher --launch "1.21.11 PVP"'), { description = "App: Minecraft (1.21.11 PVP)" })
+-- Launch Minecraft (1.21.11) via Prism Launcher
+hl.bind("SUPER + G", hl.dsp.exec_cmd('prismlauncher --launch "1.21.11"'), { description = "App: Minecraft (1.21.11)" })
 
 local macroActiveFile = "/run/user/" .. tostring(tonumber(io.popen("id -u"):read("*l")) or 1000) .. "/mc-macro-active"
 

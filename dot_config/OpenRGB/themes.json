@@ -1,5 +1,32 @@
 [
     {
+        "id": "prism-mist",
+        "name": "Prism Mist",
+        "category": "Dynamic",
+        "desc": "Unified oxblood, ruby, crimson, scarlet, and subtle ice-rose.",
+        "primary": "#ff0e1c",
+        "secondary": "#ffc3c8",
+        "accent": "#b90616"
+    },
+    {
+        "id": "steel-breath",
+        "name": "Steel Breath",
+        "category": "Dynamic",
+        "desc": "Minimal dim cool steel-blue (#6ea8d8) with a slow, subtle breathing cycle.",
+        "primary": "#6ea8d8",
+        "secondary": "#284056",
+        "accent": "#4d7ba3"
+    },
+    {
+        "id": "aurora",
+        "name": "Aurora Drift",
+        "category": "Dynamic",
+        "desc": "Continuously shifting cobalt, cyan, emerald, violet, magenta, and coral-gold waves.",
+        "primary": "#00daff",
+        "secondary": "#841cff",
+        "accent": "#ff2aa5"
+    },
+    {
         "id": "icy-white",
         "name": "Icy White",
         "category": "Dynamic",

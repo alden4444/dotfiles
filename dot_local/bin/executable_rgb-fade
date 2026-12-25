@@ -32,8 +32,8 @@ BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-fade-brightness")
 INHIBIT_FILE = os.path.join(STATE_DIR, "rgb-inhibit-until")
 ANIMATOR_PID_FILE = os.path.join(STATE_DIR, "rgb-animator.pid")
 
-ANIMATED_THEMES = {"icy-white", "skytech-rainbow"}
-FALLBACK_THEME = "icy-white"
+ANIMATED_THEMES = {"prism-mist", "steel-breath", "aurora", "icy-white", "skytech-rainbow"}
+FALLBACK_THEME = "prism-mist"
 
 TOTAL_STEPS = 40
 STEP_DELAY = 0.035  # 40 steps * 35ms = 1.4s slow smooth fade

@@ -3,7 +3,8 @@ Description=OpenRGB Server Daemon
 After=graphical-session.target
 
 [Service]
-ExecStart=/home/alden/.local/bin/openrgb --server --profile icy-white
+ExecStartPre=/home/alden/.local/bin/rgb-theme _wait-hid
+ExecStart=/home/alden/.local/bin/openrgb --server
 Restart=always
 RestartSec=3
 

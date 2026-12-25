@@ -6,4 +6,5 @@ Name=OpenRGB
 StartupNotify=true
 Terminal=false
 Type=Application
+Hidden=true
 Exec=/usr/bin/openrgb --startminimized

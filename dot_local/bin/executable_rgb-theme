@@ -33,10 +33,22 @@ FADE_BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-fade-brightness")
 ANIMATOR_PID_FILE = os.path.join(STATE_DIR, "rgb-animator.pid")
 LEGACY_RAINBOW_PID_FILE = os.path.join(STATE_DIR, "rgb-rainbow.pid")
 
+PRISM_MIST_THEME_ID = "prism-mist"
+STEEL_BREATH_THEME_ID = "steel-breath"
+AURORA_THEME_ID = "aurora"
 ICY_WHITE_THEME_ID = "icy-white"
 RAINBOW_THEME_ID = "skytech-rainbow"
-ANIMATED_THEMES = {ICY_WHITE_THEME_ID, RAINBOW_THEME_ID}
+ANIMATED_THEMES = {PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID, ICY_WHITE_THEME_ID, RAINBOW_THEME_ID}
 THEME_ALIASES = {
+    "prism": PRISM_MIST_THEME_ID,
+    "mist": PRISM_MIST_THEME_ID,
+    "pastel": PRISM_MIST_THEME_ID,
+    "steel": STEEL_BREATH_THEME_ID,
+    "breath": STEEL_BREATH_THEME_ID,
+    "blue": STEEL_BREATH_THEME_ID,
+    "northern": AURORA_THEME_ID,
+    "flow": AURORA_THEME_ID,
+    "shift": AURORA_THEME_ID,
     "rainbow": RAINBOW_THEME_ID,
     "ice": ICY_WHITE_THEME_ID,
     "icy": ICY_WHITE_THEME_ID,
@@ -45,7 +57,28 @@ THEME_ALIASES = {
 
 # Pure crisp white base colour (uniform across all LEDs for dynamic monochrome swirl)
 WHITE_BASE = (245, 248, 255)
+# Minimal dim cool steel / ice blue (#6ea8d8)
+STEEL_BLUE_BASE = (110, 168, 216)
+# Sleek crimson & ruby prism (no orange, no blue, no green): oxblood -> ruby -> crimson -> scarlet -> ice-rose
+PRISM_MIST_PALETTE = [
+    (95, 0, 12),
+    (185, 6, 22),
+    (255, 14, 28),
+    (255, 72, 82),
+    (255, 195, 200),
+    (140, 4, 18),
+]
+# Curated Aurora palette stops: cobalt -> cyan -> emerald -> violet -> magenta -> coral-gold (no washed-out white)
+AURORA_PALETTE = [
+    (20, 48, 255),
+    (0, 218, 255),
+    (0, 255, 162),
+    (132, 28, 255),
+    (255, 42, 165),
+    (255, 110, 52),
+]
 EXPECTED_DEVICE_COUNT = 3
+GIGABYTE_HID_ID = "048D:00005702"
 
 
 def _atomic_write(path, content):
@@ -171,10 +204,168 @@ def render_rainbow_frame(phase, factor, ram_count=8, mobo_count=84):
     return ram1, ram2, mobo
 
 
+def _sample_palette(palette, t):
+    n = len(palette)
+    x = (t % 1.0) * n
+    idx = int(x)
+    frac = x - idx
+    # Smoothstep cosine interpolation for velvety transitions
+    u = 0.5 - 0.5 * math.cos(math.pi * frac)
+    c1 = palette[idx % n]
+    c2 = palette[(idx + 1) % n]
+    return (
+        c1[0] + (c2[0] - c1[0]) * u,
+        c1[1] + (c2[1] - c1[1]) * u,
+        c1[2] + (c2[2] - c1[2]) * u,
+    )
+
+
+def _aurora_pixel(pos, t, factor, spread=0.35, lobes=1.0):
+    # Global slow palette drift layered with a counter-drifting spatial wave
+    drift = t * 0.042 + 0.08 * math.sin(2.0 * math.pi * t * 0.017)
+    wave_pos = pos * spread + 0.06 * math.sin(2.0 * math.pi * (pos * lobes - t * 0.095))
+    r, g, b = _sample_palette(AURORA_PALETTE, drift + wave_pos)
+
+    # Organic breathing luminance using two incommensurate frequencies
+    breath = 0.5 + 0.5 * math.cos(2.0 * math.pi * (pos * lobes - t * 0.14))
+    shimmer = 0.5 + 0.5 * math.cos(2.0 * math.pi * (pos * (lobes + 0.5) + t * 0.083))
+    intensity = 0.42 + 0.42 * (breath ** 1.4) + 0.16 * shimmer
+    scale = factor * max(0.0, min(1.0, intensity))
+    return (
+        max(0, min(255, int(r * scale))),
+        max(0, min(255, int(g * scale))),
+        max(0, min(255, int(b * scale))),
+    )
+
+
+def render_aurora_frame(t, factor, ram_count=8, mobo_count=84):
+    ram1 = [
+        _aurora_pixel(i / max(1, ram_count), t, factor, spread=0.22, lobes=1.0)
+        for i in range(ram_count)
+    ]
+    ram2 = [
+        _aurora_pixel((i / max(1, ram_count)) + 0.25, t, factor, spread=0.22, lobes=1.0)
+        for i in range(ram_count)
+    ]
+
+    mobo = []
+    if mobo_count == 84:
+        # D_LED1 (18 LEDs): flowing twin wave
+        for i in range(18):
+            mobo.append(_aurora_pixel(i / 18.0 + 0.12, t, factor, spread=0.38, lobes=2.0))
+        # D_LED2 (60 LEDs / fan rings): sweeping multi-lobe aurora
+        for i in range(60):
+            mobo.append(_aurora_pixel(i / 60.0 + 0.30, t, factor, spread=0.55, lobes=5.0))
+        # Onboard LEDs (6 LEDs): calm accent drift
+        for i in range(6):
+            mobo.append(_aurora_pixel(i / 6.0 + 0.55, t, factor, spread=0.20, lobes=1.0))
+    else:
+        for i in range(mobo_count):
+            mobo.append(_aurora_pixel(i / max(1, mobo_count), t, factor, spread=0.45, lobes=3.0))
+
+    return ram1, ram2, mobo
+
+
+def _steel_breath_pixel(t, factor, phase_offset=0.0):
+    # Slow, calm breathing cycle (~10s) on a single dim cool steel-blue colour (#6ea8d8)
+    w = 0.5 - 0.5 * math.cos(2.0 * math.pi * (t * 0.10 + phase_offset))
+    intensity = 0.12 + 0.30 * (w ** 1.4)
+    scale = factor * max(0.0, min(1.0, intensity))
+    r, g, b = STEEL_BLUE_BASE
+    return (
+        max(0, min(255, int(r * scale))),
+        max(0, min(255, int(g * scale))),
+        max(0, min(255, int(b * scale))),
+    )
+
+
+def render_steel_breath_frame(t, factor, ram_count=8, mobo_count=84):
+    ram1 = [_steel_breath_pixel(t, factor, 0.0) for _ in range(ram_count)]
+    ram2 = [_steel_breath_pixel(t, factor, 0.04) for _ in range(ram_count)]
+
+    mobo = []
+    if mobo_count == 84:
+        for _ in range(18):
+            mobo.append(_steel_breath_pixel(t, factor, 0.08))
+        for _ in range(60):
+            mobo.append(_steel_breath_pixel(t, factor, 0.12))
+        for _ in range(6):
+            mobo.append(_steel_breath_pixel(t, factor, 0.16))
+    else:
+        c = _steel_breath_pixel(t, factor, 0.10)
+        mobo = [c] * mobo_count
+
+    return ram1, ram2, mobo
+
+
+def _prism_mist_pixel(pos, t, factor, zone_offset=0.0, spread=0.22, lobes=1.0):
+    # Calm, unified cool prism (~12s cycle): cyan -> blue -> indigo -> violet -> rose (no yellow/green)
+    r, g, b = _sample_palette(PRISM_MIST_PALETTE, pos * spread - t * 0.085 + zone_offset)
+
+    # Soft, even luminance with a very gentle glide
+    wave = 0.5 + 0.5 * math.cos(2.0 * math.pi * (pos * 0.5 - t * 0.09))
+    intensity = 0.55 + 0.23 * wave
+    scale = factor * max(0.0, min(1.0, intensity))
+    return (
+        max(0, min(255, int(r * scale))),
+        max(0, min(255, int(g * scale))),
+        max(0, min(255, int(b * scale))),
+    )
+
+
+def render_prism_mist_frame(t, factor, ram_count=8, mobo_count=84):
+    # Both RAM sticks locked 100% in sync
+    ram1 = [
+        _prism_mist_pixel(i / max(1, ram_count), t, factor, zone_offset=0.00, spread=0.18)
+        for i in range(ram_count)
+    ]
+    ram2 = list(ram1)
+
+    mobo = []
+    if mobo_count == 84:
+        # D_LED1 (18 LEDs): crisp synced glacier band
+        for i in range(18):
+            mobo.append(_prism_mist_pixel(i / 18.0, t, factor, zone_offset=0.06, spread=0.22))
+        # D_LED2 (60 LEDs / 5 fan rings): smooth unified sapphire-to-ice-to-teal glide
+        for i in range(60):
+            mobo.append(_prism_mist_pixel(i / 60.0, t, factor, zone_offset=0.12, spread=0.30))
+        # Onboard LEDs (6 LEDs): matching accent drift
+        for i in range(6):
+            mobo.append(_prism_mist_pixel(i / 6.0, t, factor, zone_offset=0.18, spread=0.12))
+    else:
+        for i in range(mobo_count):
+            mobo.append(_prism_mist_pixel(i / max(1, mobo_count), t, factor, zone_offset=0.08, spread=0.24))
+
+    return ram1, ram2, mobo
+
+
 def render_animated_frame(theme_id, phase, factor, ram_count=8, mobo_count=84):
+    if theme_id == PRISM_MIST_THEME_ID:
+        return render_prism_mist_frame(phase, factor, ram_count, mobo_count)
+    if theme_id == STEEL_BREATH_THEME_ID:
+        return render_steel_breath_frame(phase, factor, ram_count, mobo_count)
+    if theme_id == AURORA_THEME_ID:
+        return render_aurora_frame(phase, factor, ram_count, mobo_count)
     if theme_id == ICY_WHITE_THEME_ID:
         return render_icy_white_frame(phase, factor, ram_count, mobo_count)
     return render_rainbow_frame(phase, factor, ram_count, mobo_count)
+
+
+def _gigabyte_hid_ready():
+    base = "/sys/class/hidraw"
+    if not os.path.isdir(base):
+        return False
+    try:
+        for name in os.listdir(base):
+            uevent = os.path.join(base, name, "device", "uevent")
+            dev_node = os.path.join("/dev", name)
+            if os.path.isfile(uevent) and os.access(dev_node, os.R_OK | os.W_OK):
+                with open(uevent, "r", errors="ignore") as f:
+                    if GIGABYTE_HID_ID in f.read().upper():
+                        return True
+    except Exception:
+        pass
+    return False
 
 
 # ==============================================================
@@ -327,6 +518,12 @@ class FastRGBClient:
             return ram1, ram2, mobo
         except Exception:
             return None
+
+    def send_rescan_devices(self):
+        """Send NET_PACKET_ID_REQUEST_RESCAN_DEVICES (140) so OpenRGB detects late HID controllers."""
+        if not self.sock:
+            return
+        self.sock.sendall(struct.pack("<4sIII", b"ORGB", 0, 140, 0))
 
     def send_set_custom_mode(self, dev_id):
         """Send RGBCONTROLLER_SETCUSTOMMODE (1100) to switch controller to Direct mode."""
@@ -557,13 +754,15 @@ def animate_loop(theme_id):
 
     client = FastRGBClient()
     phase = 0.0
+    t0 = time.monotonic()
     is_black = False
     need_direct = True
     last_wall = time.time()
     last_discover = time.monotonic()
+    last_rescan = 0.0
 
     step_speed = 0.0055 if theme_id == ICY_WHITE_THEME_ID else 0.0045
-    frame_delay = 0.03 if theme_id == ICY_WHITE_THEME_ID else 0.035
+    frame_delay = 0.03 if theme_id in (PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID, ICY_WHITE_THEME_ID) else 0.035
 
     try:
         while running:
@@ -600,7 +799,8 @@ def animate_loop(theme_id):
                 need_direct = True
 
             factor = max(0.0, min(1.0, (get_brightness() / 100.0) * (fade_b ** 1.8)))
-            ram1, ram2, mobo = render_animated_frame(theme_id, phase, factor)
+            frame_t = (time.monotonic() - t0) if theme_id in (PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID) else phase
+            ram1, ram2, mobo = render_animated_frame(theme_id, frame_t, factor)
 
             if not client.sock or not client.devices:
                 if not client.connect():
@@ -611,6 +811,12 @@ def animate_loop(theme_id):
             elif len(client.devices) < EXPECTED_DEVICE_COUNT and (time.monotonic() - last_discover) >= 2.0:
                 try:
                     if client.refresh_devices():
+                        need_direct = True
+                    elif _gigabyte_hid_ready() and (time.monotonic() - last_rescan) >= 5.0:
+                        last_rescan = time.monotonic()
+                        client.send_rescan_devices()
+                        time.sleep(1.0)
+                        client.refresh_devices()
                         need_direct = True
                 except Exception:
                     client.close()
@@ -695,7 +901,7 @@ def get_default_theme():
                     return resolve_theme_id(val)
         except Exception:
             pass
-    return ICY_WHITE_THEME_ID
+    return PRISM_MIST_THEME_ID
 
 
 def set_default(theme_id):
@@ -748,10 +954,10 @@ def restore_theme(wait_seconds=25.0):
     return client.apply_theme(target, respect_fade=True)
 
 
-def wake_theme(theme_id=ICY_WHITE_THEME_ID, restart_server=True, wait_seconds=25.0):
-    target = resolve_theme_id(theme_id)
+def wake_theme(theme_id=None, restart_server=True, wait_seconds=25.0):
+    target = resolve_theme_id(theme_id) if theme_id else get_default_theme()
     if not theme_exists(target):
-        target = ICY_WHITE_THEME_ID
+        target = PRISM_MIST_THEME_ID
 
     stop_animator()
     _atomic_write(CURRENT_THEME_FILE, target)
@@ -980,7 +1186,7 @@ def main():
         print("  rgb-theme dim [percent]         Set brightness (e.g. 80)")
         print("  rgb-theme set-default <name>    Set permanent default")
         print("  rgb-theme restore               Restore active/default theme")
-        print("  rgb-theme wake [name]           Re-init RGB after sleep (defaults to icy-white)")
+        print("  rgb-theme wake [name]           Re-init RGB after sleep (defaults to boot default)")
         print("  rgb-theme current               Show active theme & brightness")
         return
     elif cmd in ("list", "ls"):
@@ -1006,7 +1212,7 @@ def main():
         args = [a.lower() for a in sys.argv[2:]]
         restart_server = "--no-restart" not in args
         theme_args = [a for a in args if not a.startswith("-")]
-        target = resolve_theme_id(theme_args[0]) if theme_args else ICY_WHITE_THEME_ID
+        target = resolve_theme_id(theme_args[0]) if theme_args else None
         if wake_theme(target, restart_server=restart_server):
             print(f"Woke RGB with {get_current_theme()}.")
         else:
@@ -1020,6 +1226,13 @@ def main():
         print(f"Boot Default : {deflt}")
         if curr in ANIMATED_THEMES:
             print(f"Animator     : {'running' if is_animator_running(curr) else 'stopped'}")
+    elif cmd == "_wait-hid":
+        deadline = time.monotonic() + 45.0
+        while time.monotonic() < deadline:
+            if _gigabyte_hid_ready():
+                return
+            time.sleep(0.5)
+        return
     elif cmd == "_animate":
         target = resolve_theme_id(sys.argv[2].lower()) if len(sys.argv) >= 3 else ICY_WHITE_THEME_ID
         animate_loop(target)
