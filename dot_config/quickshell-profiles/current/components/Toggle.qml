@@ -25,7 +25,7 @@ Item {
         id: track
         anchors.fill: parent
         radius: height / 2
-        color: root.checked ? Theme.m3Primary : Theme.m3SurfaceContainerHighest
+        color: root.checked ? Theme.m3PrimaryTone : Theme.m3SurfaceContainerHighest
         border.width: root.checked ? 0 : 2
         border.color: Theme.m3Outline
 
@@ -38,7 +38,7 @@ Item {
             height: 36
             radius: 18
             anchors.centerIn: thumb
-            color: root.checked ? Theme.m3Primary : Theme.m3OnSurface
+            color: root.checked ? Theme.m3PrimaryTone : Theme.m3OnSurface
             opacity: root.pressed ? Theme.m3StatePressed : (root.hovered ? Theme.m3StateHover : 0.0)
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
@@ -52,7 +52,7 @@ Item {
             radius: height / 2
             anchors.verticalCenter: parent.verticalCenter
             x: root.checked ? (parent.width - width - (root.pressed ? 2 : 4)) : (root.pressed ? 2 : 7)
-            color: root.checked ? Theme.m3OnPrimary : (root.hovered ? Theme.m3OnSurfaceVariant : Theme.m3Outline)
+            color: root.checked ? Theme.m3OnPrimaryTone : (root.hovered ? Theme.m3OnSurfaceVariant : Theme.m3Outline)
 
             Behavior on width {
                 NumberAnimation {
@@ -81,7 +81,7 @@ Item {
                 anchors.centerIn: parent
                 visible: root.checked
                 text: "check"
-                color: Theme.m3Primary
+                color: Theme.m3PrimaryTone
                 font.family: Theme.m3FontIcon
                 font.pixelSize: 13
                 font.variableAxes: ({

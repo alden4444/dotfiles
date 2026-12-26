@@ -39,7 +39,7 @@ Singleton {
     }
 
     readonly property string sublabel: {
-        if (isWired) return "Ethernet";
+        if (isWired) return "Connected";
         if (!wifiEnabled) return "Off";
         if (ssid !== "") return ssid;
         return connected ? "Connected" : "Disconnected";

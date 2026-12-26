@@ -1,27 +1,28 @@
 import QtQuick
 import Quickshell
+import Quickshell.Widgets
 import "../../theme"
 import "../../config"
 import "../../services"
 import "../../components"
 import "Calculator.js" as Calc
 
-// The launcher's guts: a search bar (top) plus results (below). This is NOT a
-// window; it lives INSIDE the bar's island, which morphs to host it (see Bar.qml).
-// The island grows around this; we just hand over the content and its natural
-// implicitHeight (so the island knows how tall to get). Modes by prefix:
-//   (none) → apps · "=" → calculator · ":" → clipboard.
+// Material 3 Expressive App Launcher, Calculator ("="), and Clipboard (":") surface.
+// Hosted inside Bar.qml's morphHost:
+//   - 48px stadium search pill in m3SurfaceContainerHigh with 2px m3PrimaryTone focus ring
+//   - Connected grouped result list (20px outer / 4px inner corners -> full stadium pill on selection)
+//   - Zero missing-icon warnings via Quickshell.iconPath(..., true) + Material Symbols Rounded fallbacks
 Item {
     id: root
 
-    property bool active: false               // true while the island's wearing its launcher form
-    implicitHeight: column.implicitHeight      // this is what tells the island how tall to be
+    property bool active: false
+    implicitHeight: column.implicitHeight
     clip: true
 
-    readonly property int rowH: Config.launcherRowHeight
-    readonly property int listCap: rowH * Config.launcherMaxRows
+    readonly property int rowH: Math.max(48, Config.launcherRowHeight)
+    readonly property int rowGap: 3
+    readonly property int listCap: rowH * Config.launcherMaxRows + rowGap * Math.max(0, Config.launcherMaxRows - 1)
 
-    // ----- mode + query -----
     readonly property string mode: {
         const t = field.text;
         if (t.startsWith("=")) return "calc";
@@ -31,6 +32,8 @@ Item {
     readonly property string queryBody: mode === "apps" ? field.text : field.text.slice(1)
     readonly property string modeLabel: mode === "calc" ? "Calculator"
                                       : mode === "clip" ? "Clipboard" : "Apps"
+    readonly property string modeGlyph: mode === "calc" ? "calculate"
+                                      : mode === "clip" ? "content_paste" : "search"
 
     readonly property var items: !active ? [] : buildItems()
     property int index: 0
@@ -43,11 +46,9 @@ Item {
     }
 
     function appItems() {
-        // Icon NAME only; we resolve the real path per visible row. Resolving every
-        // app's path up front is what made the first open feel sluggish.
         return Apps.query(queryBody).map((e, idx) => ({
             key: "app:" + (e.id || (e.name + "#" + idx)),
-            iconName: e.icon,
+            iconName: e.icon || "",
             title: e.name,
             subtitle: e.genericName || e.comment || "",
             run: () => e.execute()
@@ -57,12 +58,12 @@ Item {
     function calcItems() {
         const expr = queryBody.trim();
         if (expr === "")
-            return [{ key: "calc:empty", icon: "", title: "Type an expression", subtitle: "e.g.  = 2+2 · sqrt(16) · pi*3", run: () => {} }];
+            return [{ key: "calc:empty", iconName: "", title: "Type an expression", subtitle: "e.g.  = 2+2 · sqrt(16) · pi*3", run: () => {} }];
         const r = Calc.tryEval(expr);
         if (!r.ok)
-            return [{ key: "calc:err", icon: "", title: "-", subtitle: "invalid expression", run: () => {} }];
+            return [{ key: "calc:err", iconName: "", title: "—", subtitle: "Invalid expression", run: () => {} }];
         const val = formatNum(r.value);
-        return [{ key: "calc:val:" + val, icon: "", title: val, subtitle: `= ${expr}    ·    Enter to copy`, run: () => Clipboard.setText(val) }];
+        return [{ key: "calc:val:" + val, iconName: "", title: val, subtitle: `= ${expr}  ·  Press Enter to copy`, run: () => Clipboard.setText(val) }];
     }
 
     function clipItems() {
@@ -71,7 +72,7 @@ Item {
         if (q !== "")
             list = list.filter(e => e.preview.toLowerCase().indexOf(q) >= 0);
         return list.map(e => ({
-            key: "clip:" + e.id, icon: "", title: e.preview, subtitle: "", run: () => Clipboard.copy(e)
+            key: "clip:" + e.id, iconName: "", title: e.preview, subtitle: "", run: () => Clipboard.copy(e)
         }));
     }
 
@@ -95,9 +96,6 @@ Item {
         syncResults();
     }
 
-    // Back the list with a ListModel kept in sync by a key-diff (insert / remove / move) so the
-    // ListView's add/remove/displaced transitions animate the rows reflowing as you filter.
-    // Just reassigning a JS-array model resets the whole view and skips the animation.
     ListModel { id: resultModel }
     function itKey(it) { return it.key ?? ((it.title ?? "") + " " + (it.subtitle ?? "")); }
     function syncResults() {
@@ -157,109 +155,183 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Theme.s3
+        spacing: 12
 
-        // search bar (TOP), the morphed island itself: magnifier + input
-        Item {
+        // 1. M3X 48px Stadium Search Pill
+        Rectangle {
             id: searchBar
             width: parent.width
-            height: Theme.s6 + Theme.s1
+            height: 48
+            radius: 24
+            color: Theme.m3SurfaceContainerHigh
+            border.width: field.activeFocus ? 2 : 1
+            border.color: field.activeFocus
+                ? Theme.m3PrimaryTone
+                : Theme.alpha(Theme.m3OutlineVariant, 0.38)
 
-            Icon {
-                id: glass
+            Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+            Text {
+                id: leadGlyph
                 anchors.left: parent.left
+                anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
-                name: "search"
-                color: Theme.inkDim
+                text: root.modeGlyph
+                color: (field.activeFocus || root.mode !== "apps")
+                    ? Theme.m3PrimaryTone
+                    : Theme.m3OnSurfaceVariant
+                font.family: Theme.m3FontIcon
+                font.pixelSize: 20
+                font.variableAxes: ({
+                    "FILL": root.mode !== "apps" ? 1 : 0,
+                    "wght": 500,
+                    "GRAD": 0,
+                    "opsz": 20
+                })
             }
 
             TextInput {
                 id: field
-                anchors.left: glass.right
-                anchors.leftMargin: Theme.s3
-                anchors.right: chip.visible ? chip.left : parent.right
-                anchors.rightMargin: chip.visible ? Theme.s2 : 0
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: leadGlyph.right
+                anchors.leftMargin: 12
+                anchors.right: chip.visible ? chip.left : (clearBtn.visible ? clearBtn.left : parent.right)
+                anchors.rightMargin: (chip.visible || clearBtn.visible) ? 10 : 16
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
-                color: Theme.inkPrimary
-                selectionColor: Theme.alpha(Theme.accent, 0.4)
-                font.family: Theme.fontBody
-                font.pixelSize: Theme.fsBody
+                color: Theme.m3OnSurface
+                selectionColor: Theme.alpha(Theme.m3PrimaryTone, 0.35)
+                font.family: Theme.m3FontSans
+                font.pixelSize: 15
+                font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
 
                 onAccepted: root.activate()
                 Keys.onUpPressed: root.index = Math.max(0, root.index - 1)
                 Keys.onDownPressed: root.index = Math.min(root.items.length - 1, root.index + 1)
                 Keys.onEscapePressed: root.close()
 
-                StyledText {
+                Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: field.text.length === 0
-                    variant: "body"
-                    color: Theme.inkFaint
-                    text: "Search…"
+                    color: Theme.m3OnSurfaceVariant
+                    text: "Search apps, = calc, : clipboard"
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 14
+                    font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
                 }
             }
 
-            // mode chip, only shows outside apps mode
+            // Clear button when query is non-empty in Apps mode
+            Rectangle {
+                id: clearBtn
+                visible: field.text.length > 0 && root.mode === "apps"
+                anchors.right: parent.right
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                width: 28
+                height: 28
+                radius: 14
+                color: clearHover.hovered ? Theme.alpha(Theme.m3OnSurface, Theme.m3StateHover) : "transparent"
+                HoverHandler { id: clearHover; cursorShape: Qt.PointingHandCursor }
+                Text {
+                    anchors.centerIn: parent
+                    text: "close"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.m3FontIcon
+                    font.pixelSize: 16
+                    font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { field.text = ""; field.forceActiveFocus(); }
+                }
+            }
+
+            // Tonal mode capsule outside Apps mode
             Rectangle {
                 id: chip
                 anchors.right: parent.right
+                anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.mode !== "apps"
-                implicitWidth: chipLabel.implicitWidth + Theme.s3
-                height: chipLabel.implicitHeight + Theme.s2
-                radius: Theme.rPill
-                color: Theme.fillLow
+                width: chipLabel.implicitWidth + 20
+                height: 28
+                radius: 14
+                color: Theme.m3SecondaryContainer
 
-                StyledText {
+                Text {
                     id: chipLabel
                     anchors.centerIn: parent
-                    variant: "caption"
                     text: root.modeLabel
-                    color: Theme.accent
-                    font.weight: Theme.wMedium
+                    color: Theme.m3OnSecondaryContainer
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 11
+                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
                 }
             }
         }
 
-        // results group (BELOW), staggers in just after the bar forms
+        // 2. Expressive Connected Result List
         Column {
             id: resultsGroup
             width: parent.width
-            spacing: Theme.s3
+            spacing: 0
 
             opacity: root.active ? 1 : 0
             Behavior on opacity {
                 SequentialAnimation {
                     PauseAnimation { duration: root.active ? Theme.dur(Theme.stagger) : 0 }
-                    NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier }
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3FastEffectsMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastEffectsBezier
+                    }
                 }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Theme.hairline
             }
 
             ListView {
                 id: list
                 width: parent.width
-                height: Math.min(resultModel.count * root.rowH, root.listCap)
+                height: resultModel.count > 0
+                    ? Math.min(resultModel.count * root.rowH + Math.max(0, resultModel.count - 1) * root.rowGap, root.listCap)
+                    : 0
                 visible: resultModel.count > 0
                 clip: true
+                spacing: root.rowGap
                 model: resultModel
                 currentIndex: root.index
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: contentHeight > height
                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-                // filter animations: new rows fade in, dead rows fade out, the rest glide
-                add: Transition { enabled: root.animateTransitions; NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
-                remove: Transition { enabled: root.animateTransitions; NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
-                displaced: Transition { enabled: root.animateTransitions; NumberAnimation { properties: "x,y"; duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
-                move: Transition { enabled: root.animateTransitions; NumberAnimation { properties: "x,y"; duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                add: Transition {
+                    enabled: root.animateTransitions
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dur(Theme.m3FastEffectsMs) }
+                }
+                remove: Transition {
+                    enabled: root.animateTransitions
+                    NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.dur(Theme.m3FastEffectsMs) }
+                }
+                displaced: Transition {
+                    enabled: root.animateTransitions
+                    NumberAnimation {
+                        properties: "x,y"
+                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                    }
+                }
+                move: Transition {
+                    enabled: root.animateTransitions
+                    NumberAnimation {
+                        properties: "x,y"
+                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                    }
+                }
 
                 delegate: ListRow {
                     id: row
@@ -271,82 +343,137 @@ Item {
 
                     width: ListView.view.width
                     implicitHeight: root.rowH
-                    baseColor: Theme.base     // opaque BLACK (matches the island), not the wallpaper-tinted bg, so reflowing rows cover each other (no text bleed during the filter anims)
+                    height: root.rowH
+                    connectedGroup: true
+                    isFirst: index === 0
+                    isLast: index === resultModel.count - 1
+                    baseColor: Theme.m3SurfaceContainerLowest
                     selected: index === root.index
                     onClicked: { root.index = index; root.activate(); }
                     onEntered: root.index = index
 
+                    // Quiet lookup (`true` returns "" instead of logging a warning when no icon exists)
                     readonly property string iconSrc: row.iconName !== ""
-                        ? Quickshell.iconPath(row.iconName, "application-x-executable")
+                        ? Quickshell.iconPath(row.iconName, true)
                         : ""
 
-                    // icon badge: rounded square in a flat tint (mode glyph for calc/clip)
                     Rectangle {
                         id: badge
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         width: 36
                         height: 36
-                        radius: Theme.rSm
-                        color: Theme.fillLow
+                        radius: row.selected ? 18 : 11
+                        color: row.selected ? Theme.m3PrimaryContainer : Theme.m3SurfaceContainerHigh
 
-                        Image {
+                        Behavior on radius {
+                            NumberAnimation {
+                                duration: Theme.dur(Theme.m3FastSpatialMs)
+                                easing.type: Easing.Bezier
+                                easing.bezierCurve: Theme.m3FastSpatialBezier
+                            }
+                        }
+                        Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                        IconImage {
                             id: ic
                             anchors.centerIn: parent
+                            width: 22
+                            height: 22
+                            mipmap: true
                             source: row.iconSrc
-                            visible: source != ""
-                            width: 24
-                            height: 24
-                            sourceSize.width: 24
-                            sourceSize.height: 24
-                            asynchronous: true
-                            cache: true
+                            visible: row.iconSrc !== "" && status === Image.Ready
                         }
-                        Icon {
+
+                        Text {
                             anchors.centerIn: parent
                             visible: !ic.visible
-                            name: root.mode === "calc" ? "calculator" : root.mode === "clip" ? "clipboard" : "apps"
-                            color: Theme.accent
+                            text: root.mode === "calc" ? "calculate"
+                                : root.mode === "clip" ? "content_paste"
+                                : "apps"
+                            color: row.selected ? Theme.m3OnPrimaryContainer : Theme.m3PrimaryTone
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 18
+                            font.variableAxes: ({
+                                "FILL": row.selected ? 1 : 0,
+                                "wght": 500,
+                                "GRAD": 0,
+                                "opsz": 20
+                            })
                         }
                     }
 
                     Column {
                         anchors.left: badge.right
-                        anchors.leftMargin: Theme.s3
-                        anchors.right: parent.right
+                        anchors.leftMargin: 12
+                        anchors.right: enterHint.visible ? enterHint.left : parent.right
+                        anchors.rightMargin: enterHint.visible ? 10 : 4
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 1
 
-                        StyledText {
+                        Text {
                             width: parent.width
-                            variant: "body"
-                            font.weight: Theme.wMedium
+                            elide: Text.ElideRight
                             text: row.title
-                            color: Theme.inkPrimary
-                            elide: Text.ElideRight
+                            color: row.selected ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+                            font.family: root.mode === "calc" && row.key.startsWith("calc:val:")
+                                ? "Google Sans Code"
+                                : Theme.m3FontSans
+                            font.pixelSize: 14
+                            font.variableAxes: root.mode === "calc" && row.key.startsWith("calc:val:")
+                                ? ({})
+                                : ({
+                                    "wght": row.selected ? 600 : 500,
+                                    "GRAD": Theme.m3OpticalGrad,
+                                    "ROND": 100
+                                })
                         }
-                        StyledText {
+
+                        Text {
                             width: parent.width
-                            variant: "caption"
                             visible: row.subtitle !== ""
-                            text: row.subtitle
-                            color: Theme.inkDim
                             elide: Text.ElideRight
+                            text: row.subtitle
+                            color: row.selected
+                                ? Theme.alpha(Theme.m3OnSecondaryContainer, 0.78)
+                                : Theme.m3OnSurfaceVariant
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 11
+                            font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
                         }
+                    }
+
+                    Text {
+                        id: enterHint
+                        visible: row.selected
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "keyboard_return"
+                        color: Theme.m3OnSecondaryContainer
+                        opacity: 0.75
+                        font.family: Theme.m3FontIcon
+                        font.pixelSize: 17
+                        font.variableAxes: ({ "FILL": 0, "wght": 600, "GRAD": 0, "opsz": 20 })
                     }
                 }
             }
 
-            // empty state
-            StyledText {
-                width: parent.width
+            Rectangle {
                 visible: root.active && resultModel.count === 0
-                horizontalAlignment: Text.AlignHCenter
-                topPadding: Theme.s2
-                bottomPadding: Theme.s2
-                variant: "body"
-                color: Theme.inkFaint
-                text: root.mode === "clip" ? "Clipboard empty" : "No results"
+                width: parent.width
+                height: 48
+                radius: 20
+                color: Theme.m3SurfaceContainerLow
+
+                Text {
+                    anchors.centerIn: parent
+                    text: root.mode === "clip" ? "Clipboard is empty" : "No matching applications"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 13
+                    font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                }
             }
         }
     }

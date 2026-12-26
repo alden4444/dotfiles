@@ -265,12 +265,17 @@ Singleton {
     property color m3Outline: "#919191"
     property color m3OutlineVariant: "#474747"
 
-    property color m3Primary: "#ffffff"
-    property color m3OnPrimary: "#1b1b1b"
-    property color m3PrimaryContainer: "#d4d4d4"
-    property color m3OnPrimaryContainer: "#000000"
-    property color m3PrimaryFixed: "#e2e2e2"
-    property color m3PrimaryFixedDim: "#c6c6c6"
+    property color m3Primary: "#b8cacd"
+    property color m3OnPrimary: "#233336"
+    property color m3PrimaryContainer: "#39494c"
+    property color m3OnPrimaryContainer: "#d4e6e9"
+    property color m3PrimaryFixed: "#d4e6e9"
+    property color m3PrimaryFixedDim: "#b8cacd"
+
+    // Toned primary fill: preserves matugen's tonal primary on chromatic/neutral schemes,
+    // and softly caps raw #FFFFFF down to tone ~83 so large active tiles never glare.
+    readonly property color m3PrimaryTone: lum(m3Primary) > 0.85 ? mix(m3Surface, m3Primary, 0.82) : m3Primary
+    readonly property color m3OnPrimaryTone: lum(m3PrimaryTone) > 0.48 ? m3OnPrimary : "#f4f6f6"
 
     property color m3Secondary: "#c6c6c6"
     property color m3OnSecondary: "#1b1b1b"

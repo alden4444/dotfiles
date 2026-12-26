@@ -238,7 +238,7 @@ Item {
                             width: 36
                             height: 36
                             radius: actMa.pressed ? 10 : (activeState ? 12 : 18)
-                            color: activeState ? Theme.m3Primary : Theme.m3SurfaceContainerHigh
+                            color: activeState ? Theme.m3PrimaryTone : Theme.m3SurfaceContainerHigh
                             scale: actMa.pressed ? 0.92 : 1.0
 
                             Behavior on radius {
@@ -262,14 +262,14 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: parent.radius
-                                color: actBtn.activeState ? Theme.m3OnPrimary : Theme.m3OnSurface
+                                color: actBtn.activeState ? Theme.m3OnPrimaryTone : Theme.m3OnSurface
                                 opacity: actMa.pressed ? Theme.m3StatePressed : (actHover.hovered ? Theme.m3StateHover : 0.0)
                             }
 
                             Text {
                                 anchors.centerIn: parent
                                 text: actBtn.modelData.glyph
-                                color: actBtn.activeState ? Theme.m3OnPrimary : Theme.m3OnSurfaceVariant
+                                color: actBtn.activeState ? Theme.m3OnPrimaryTone : Theme.m3OnSurfaceVariant
                                 font.family: Theme.m3FontIcon
                                 font.pixelSize: 18
                                 font.variableAxes: ({
@@ -355,11 +355,11 @@ Item {
                     }
                 }
 
-                // 2A. Expressive Morphing Pill Toggle Grid
+                // 2A. Expressive Morphing Pill Toggle Grid (2 Wide Columns)
                 GridLayout {
                     id: grid
                     width: parent.width
-                    columns: Math.max(1, Config.ccColumns)
+                    columns: Config.ccColumns
                     columnSpacing: 10
                     rowSpacing: 10
 
@@ -372,8 +372,8 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             label: key === "peace" ? "Do Not Disturb"
-                                 : (key === "wifi" && !Network.isWifi && Network.connected ? "Ethernet" : modelData.label)
-                            icon: key === "wifi" ? "wifi"
+                                 : (key === "wifi" && Network.isWired ? "Ethernet" : modelData.label)
+                            icon: key === "wifi" ? (Network.isWired ? "ethernet" : "wifi")
                                 : key === "audio" ? (Audio.muted ? "volumeMuted" : "volume")
                                 : key === "bluetooth" ? "bluetooth"
                                 : key === "display" ? "display"
@@ -385,7 +385,7 @@ Item {
                               : key === "bluetooth" ? Bluetooth.enabled
                               : key === "peace" ? GlobalState.dnd
                               : key === "nightlight" ? NightLight.enabled : false
-                            sublabel: key === "wifi" ? (Network.connected ? Network.label : (Network.wifiEnabled ? "On" : "Off"))
+                            sublabel: key === "wifi" ? (Network.isWired ? "Connected" : (Network.connected ? Network.label : (Network.wifiEnabled ? "On" : "Off")))
                                 : key === "audio" ? (Audio.muted ? "Muted" : (Audio.nodeLabel(Audio.sink) || "Output"))
                                 : key === "bluetooth" ? (Bluetooth.enabled ? (Bluetooth.hasConnection ? Bluetooth.label : "On") : "Off")
                                 : key === "display" ? (Display.current ? `${Display.fmtScale(Display.current.scale)}× scale` : "Monitors")
@@ -442,6 +442,7 @@ Item {
                         CcSlider {
                             width: parent.width
                             icon: "brightness"
+                            trailingIcon: "desktop_windows"
                             from: 0
                             to: 100
                             value: root.brightnessMon ? root.brightnessMon.percentage : 0
@@ -450,22 +451,26 @@ Item {
                                 if (root.brightnessMon)
                                     root.brightnessMon.setBrightness(root.brightnessMon.percentage > 50 ? 25 : 80);
                             }
+                            onTrailingClicked: {
+                                root.view = "display";
+                                Display.refresh();
+                            }
                         }
                     }
                 }
 
-                // 2C. Dynamic Wallpaper-Tinted M3X Media Card (m3SecondaryContainer, pure opaque M3X)
+                // 2C. Dynamic Wallpaper-Tinted M3X Media Card (progress bar cleanly padded inside rounded corners)
                 Rectangle {
                     id: mcard
                     visible: Config.ccMedia && Media.hasPlayer
                     width: parent.width
-                    height: 112
+                    height: mcardInner.implicitHeight + 30
                     radius: Theme.m3CornerExtraLarge
                     color: Theme.m3SecondaryContainer
-                    clip: true
 
                     readonly property var p: Media.player
                     readonly property bool isPlaying: Boolean(p && p.isPlaying)
+                    readonly property bool hasDuration: Boolean(p && p.length > 0)
                     property real ratio: 0
 
                     function refresh() {
@@ -481,210 +486,229 @@ Item {
 
                     Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3DefaultEffectsMs) } }
 
-                    Row {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 14
-
-                        // Album Art (16px m3CornerLarge rounded square)
-                        ClippingRectangle {
-                            width: 72
-                            height: 72
-                            anchors.verticalCenter: parent.verticalCenter
-                            radius: Theme.m3CornerLarge
-                            color: Theme.m3SurfaceContainerHighest
-
-                            Image {
-                                id: mart
-                                anchors.fill: parent
-                                source: mcard.p ? (mcard.p.trackArtUrl || "") : ""
-                                visible: source.toString() !== "" && status === Image.Ready
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                            }
-
-                            Text {
-                                anchors.centerIn: parent
-                                visible: !mart.visible
-                                text: "music_note"
-                                color: Theme.m3OnSurfaceVariant
-                                font.family: Theme.m3FontIcon
-                                font.pixelSize: 28
-                                font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 24 })
-                            }
-                        }
-
-                        // Metadata + Audio Output Capsule
-                        Column {
-                            width: Math.max(0, parent.width - 72 - mControls.width - 28)
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 4
-
-                            Rectangle {
-                                height: 20
-                                width: Math.min(parent.width, outChipTxt.implicitWidth + 14)
-                                radius: 10
-                                color: Theme.m3TertiaryContainer
-
-                                Text {
-                                    id: outChipTxt
-                                    anchors.centerIn: parent
-                                    width: Math.min(parent.width - 10, implicitWidth)
-                                    elide: Text.ElideRight
-                                    text: Audio.nodeLabel(Audio.sink) || "Now playing"
-                                    color: Theme.m3OnTertiaryContainer
-                                    font.family: Theme.m3FontSans
-                                    font.pixelSize: 10
-                                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
-                                }
-                            }
-
-                            Text {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: mcard.p ? (mcard.p.trackTitle || "Unknown title") : ""
-                                color: Theme.m3OnSecondaryContainer
-                                font.family: Theme.m3FontSans
-                                font.pixelSize: 14
-                                font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
-                            }
-
-                            Text {
-                                visible: mcard.p !== null && (mcard.p.trackArtist || "") !== ""
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: mcard.p ? (mcard.p.trackArtist || "") : ""
-                                color: Theme.alpha(Theme.m3OnSecondaryContainer, 0.80)
-                                font.family: Theme.m3FontSans
-                                font.pixelSize: 12
-                                font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
-                            }
-                        }
-
-                        // Transport Controls + Morphing Circle -> Rounded-Square Play/Pause Button
-                        Row {
-                            id: mControls
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
-
-                            Rectangle {
-                                width: 34
-                                height: 34
-                                radius: prevMa.pressed ? 9 : 17
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: prevHover.hovered
-                                    ? Theme.alpha(Theme.m3OnSecondaryContainer, Theme.m3StateHover)
-                                    : "transparent"
-                                HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor }
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "skip_previous"
-                                    color: Theme.m3OnSecondaryContainer
-                                    font.family: Theme.m3FontIcon
-                                    font.pixelSize: 20
-                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
-                                }
-                                MouseArea {
-                                    id: prevMa
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    enabled: Boolean(mcard.p && mcard.p.canGoPrevious)
-                                    onClicked: if (mcard.p) mcard.p.previous()
-                                }
-                            }
-
-                            // Signature M3X Morphing Play/Pause (22px circle paused -> 13px rounded square playing -> 10px squircle pressed)
-                            Rectangle {
-                                width: 44
-                                height: 44
-                                anchors.verticalCenter: parent.verticalCenter
-                                radius: playMa.pressed ? 10 : (mcard.isPlaying ? 13 : 22)
-                                color: Theme.m3Primary
-                                scale: playMa.pressed ? 0.92 : 1.0
-
-                                Behavior on radius {
-                                    NumberAnimation {
-                                        duration: Theme.dur(Theme.m3FastSpatialMs)
-                                        easing.type: Easing.Bezier
-                                        easing.bezierCurve: Theme.m3FastSpatialBezier
-                                    }
-                                }
-                                Behavior on scale {
-                                    NumberAnimation {
-                                        duration: Theme.dur(Theme.m3FastSpatialMs)
-                                        easing.type: Easing.Bezier
-                                        easing.bezierCurve: Theme.m3FastSpatialBezier
-                                    }
-                                }
-
-                                HoverHandler { id: playHover; cursorShape: Qt.PointingHandCursor }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: parent.radius
-                                    color: Theme.m3OnPrimary
-                                    opacity: playMa.pressed ? Theme.m3StatePressed : (playHover.hovered ? Theme.m3StateHover : 0.0)
-                                }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: mcard.isPlaying ? "pause" : "play_arrow"
-                                    color: Theme.m3OnPrimary
-                                    font.family: Theme.m3FontIcon
-                                    font.pixelSize: 24
-                                    font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 24 })
-                                }
-
-                                MouseArea {
-                                    id: playMa
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    enabled: Boolean(mcard.p && mcard.p.canTogglePlaying)
-                                    onClicked: if (mcard.p) mcard.p.togglePlaying()
-                                }
-                            }
-
-                            Rectangle {
-                                width: 34
-                                height: 34
-                                radius: nextMa.pressed ? 9 : 17
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: nextHover.hovered
-                                    ? Theme.alpha(Theme.m3OnSecondaryContainer, Theme.m3StateHover)
-                                    : "transparent"
-                                HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor }
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "skip_next"
-                                    color: Theme.m3OnSecondaryContainer
-                                    font.family: Theme.m3FontIcon
-                                    font.pixelSize: 20
-                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
-                                }
-                                MouseArea {
-                                    id: nextMa
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    enabled: Boolean(mcard.p && mcard.p.canGoNext)
-                                    onClicked: if (mcard.p) mcard.p.next()
-                                }
-                            }
-                        }
-                    }
-
-                    // Subtle bottom track progress bar
-                    Rectangle {
-                        visible: mcard.ratio > 0
+                    Column {
+                        id: mcardInner
+                        anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 3
-                        color: Theme.alpha(Theme.m3OnSecondaryContainer, 0.16)
+                        anchors.topMargin: 15
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 16
+                        spacing: 12
 
+                        Row {
+                            width: parent.width
+                            spacing: 14
+
+                            // Album Art (16px m3CornerLarge rounded square)
+                            ClippingRectangle {
+                                width: 68
+                                height: 68
+                                anchors.verticalCenter: parent.verticalCenter
+                                radius: Theme.m3CornerLarge
+                                color: Theme.m3SurfaceContainerHighest
+
+                                Image {
+                                    id: mart
+                                    anchors.fill: parent
+                                    source: mcard.p ? (mcard.p.trackArtUrl || "") : ""
+                                    visible: source.toString() !== "" && status === Image.Ready
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !mart.visible
+                                    text: "music_note"
+                                    color: Theme.m3OnSurfaceVariant
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 26
+                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 24 })
+                                }
+                            }
+
+                            // Metadata + Audio Output Capsule
+                            Column {
+                                width: Math.max(0, parent.width - 68 - mControls.width - 28)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 4
+
+                                Rectangle {
+                                    height: 20
+                                    width: Math.min(parent.width, outChipTxt.implicitWidth + 14)
+                                    radius: 10
+                                    color: Theme.m3TertiaryContainer
+
+                                    Text {
+                                        id: outChipTxt
+                                        anchors.centerIn: parent
+                                        width: Math.min(parent.width - 10, implicitWidth)
+                                        elide: Text.ElideRight
+                                        text: Audio.nodeLabel(Audio.sink) || "Now playing"
+                                        color: Theme.m3OnTertiaryContainer
+                                        font.family: Theme.m3FontSans
+                                        font.pixelSize: 10
+                                        font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: mcard.p ? (mcard.p.trackTitle || "Unknown title") : ""
+                                    color: Theme.m3OnSecondaryContainer
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 14
+                                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                }
+
+                                Text {
+                                    visible: mcard.p !== null && (mcard.p.trackArtist || "") !== ""
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: mcard.p ? (mcard.p.trackArtist || "") : ""
+                                    color: Theme.alpha(Theme.m3OnSecondaryContainer, 0.80)
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 12
+                                    font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                                }
+                            }
+
+                            // Transport Controls + Morphing Circle -> Rounded-Square Play/Pause Button
+                            Row {
+                                id: mControls
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+
+                                Rectangle {
+                                    width: 34
+                                    height: 34
+                                    radius: prevMa.pressed ? 9 : 17
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: prevHover.hovered
+                                        ? Theme.alpha(Theme.m3OnSecondaryContainer, Theme.m3StateHover)
+                                        : "transparent"
+                                    HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "skip_previous"
+                                        color: Theme.m3OnSecondaryContainer
+                                        font.family: Theme.m3FontIcon
+                                        font.pixelSize: 20
+                                        font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                    }
+                                    MouseArea {
+                                        id: prevMa
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        enabled: Boolean(mcard.p && mcard.p.canGoPrevious)
+                                        onClicked: if (mcard.p) mcard.p.previous()
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 44
+                                    height: 44
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    radius: playMa.pressed ? 10 : (mcard.isPlaying ? 13 : 22)
+                                    color: Theme.m3PrimaryTone
+                                    scale: playMa.pressed ? 0.92 : 1.0
+
+                                    Behavior on radius {
+                                        NumberAnimation {
+                                            duration: Theme.dur(Theme.m3FastSpatialMs)
+                                            easing.type: Easing.Bezier
+                                            easing.bezierCurve: Theme.m3FastSpatialBezier
+                                        }
+                                    }
+                                    Behavior on scale {
+                                        NumberAnimation {
+                                            duration: Theme.dur(Theme.m3FastSpatialMs)
+                                            easing.type: Easing.Bezier
+                                            easing.bezierCurve: Theme.m3FastSpatialBezier
+                                        }
+                                    }
+
+                                    HoverHandler { id: playHover; cursorShape: Qt.PointingHandCursor }
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: parent.radius
+                                        color: Theme.m3OnPrimaryTone
+                                        opacity: playMa.pressed ? Theme.m3StatePressed : (playHover.hovered ? Theme.m3StateHover : 0.0)
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: mcard.isPlaying ? "pause" : "play_arrow"
+                                        color: Theme.m3OnPrimaryTone
+                                        font.family: Theme.m3FontIcon
+                                        font.pixelSize: 24
+                                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 24 })
+                                    }
+
+                                    MouseArea {
+                                        id: playMa
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        enabled: Boolean(mcard.p && mcard.p.canTogglePlaying)
+                                        onClicked: if (mcard.p) mcard.p.togglePlaying()
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 34
+                                    height: 34
+                                    radius: nextMa.pressed ? 9 : 17
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: nextHover.hovered
+                                        ? Theme.alpha(Theme.m3OnSecondaryContainer, Theme.m3StateHover)
+                                        : "transparent"
+                                    HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "skip_next"
+                                        color: Theme.m3OnSecondaryContainer
+                                        font.family: Theme.m3FontIcon
+                                        font.pixelSize: 20
+                                        font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                    }
+                                    MouseArea {
+                                        id: nextMa
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        enabled: Boolean(mcard.p && mcard.p.canGoNext)
+                                        onClicked: if (mcard.p) mcard.p.next()
+                                    }
+                                }
+                            }
+                        }
+
+                        // Padded M3 Progress Bar INSIDE the card (aligned left=album art, right=skip_next, 15px bottom margin)
                         Rectangle {
-                            height: parent.height
-                            width: parent.width * mcard.ratio
-                            color: Theme.m3Primary
+                            width: parent.width
+                            height: 6
+                            radius: 3
+                            color: Theme.alpha(Theme.m3OnSecondaryContainer, 0.18)
+
+                            Rectangle {
+                                visible: mcard.ratio > 0.005
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: Math.max(6, parent.width * mcard.ratio)
+                                radius: 3
+                                color: Theme.m3PrimaryTone
+
+                                Behavior on width {
+                                    NumberAnimation {
+                                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                                        easing.type: Easing.Bezier
+                                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1015,7 +1039,7 @@ Item {
                     radius: 23
                     color: Theme.m3SurfaceContainerHighest
                     border.width: 2
-                    border.color: Theme.m3Primary
+                    border.color: Theme.m3PrimaryTone
 
                     TextInput {
                         id: pskField
@@ -1053,12 +1077,12 @@ Item {
                         width: 78
                         height: 34
                         radius: 17
-                        color: Theme.m3Primary
+                        color: Theme.m3PrimaryTone
 
                         Text {
                             anchors.centerIn: parent
                             text: "Connect"
-                            color: Theme.m3OnPrimary
+                            color: Theme.m3OnPrimaryTone
                             font.family: Theme.m3FontSans
                             font.pixelSize: 12
                             font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
@@ -1522,7 +1546,7 @@ Item {
                                         height: 38
                                         radius: chipMa.pressed ? 10 : (current ? 19 : 12)
                                         color: current
-                                            ? Theme.m3Primary
+                                            ? Theme.m3PrimaryTone
                                             : (chipHover.hovered ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh)
                                         opacity: Display.busy ? 0.5 : 1.0
 
@@ -1541,7 +1565,7 @@ Item {
                                             id: chipText
                                             anchors.centerIn: parent
                                             text: `${Display.fmtScale(chip.modelData)}×`
-                                            color: chip.current ? Theme.m3OnPrimary : Theme.m3OnSurface
+                                            color: chip.current ? Theme.m3OnPrimaryTone : Theme.m3OnSurface
                                             font.family: Theme.m3FontSans
                                             font.pixelSize: 13
                                             font.features: ({ "tnum": 1 })

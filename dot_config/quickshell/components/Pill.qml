@@ -1,19 +1,26 @@
 import QtQuick
 import "../theme"
 
-// The notch / OSD shell: a solid flat pill, fully rounded, that springs (no overshoot)
-// whenever its size changes. Content goes in as children.
+// Official Material 3 Expressive Tonal Stadium Pill.
 Surface {
     id: root
 
-    fill: Theme.surfacePanel
-    radius: Theme.rPill
+    fill: Theme.m3SurfaceContainer
+    radius: Theme.m3CornerFull
     hairline: true
 
     Behavior on implicitWidth {
-        NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier }
+        NumberAnimation {
+            duration: Theme.dur(Theme.m3DefaultSpatialMs)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.m3DefaultSpatialBezier
+        }
     }
     Behavior on implicitHeight {
-        NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier }
+        NumberAnimation {
+            duration: Theme.dur(Theme.m3DefaultSpatialMs)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.m3DefaultSpatialBezier
+        }
     }
 }

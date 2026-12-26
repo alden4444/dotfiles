@@ -32,10 +32,10 @@ Item {
         ? M3Theme.cornerMedium
         : (active ? height / 2 : M3Theme.cornerLargeIncreased)
 
-    readonly property color _bgColor: active ? M3Theme.m3Primary : M3Theme.m3SurfaceContainerHigh
-    readonly property color _inkColor: active ? M3Theme.m3OnPrimary : M3Theme.m3OnSurface
+    readonly property color _bgColor: active ? M3Theme.m3PrimaryTone : M3Theme.m3SurfaceContainerHigh
+    readonly property color _inkColor: active ? M3Theme.m3OnPrimaryTone : M3Theme.m3OnSurface
     readonly property color _subColor: active
-        ? M3Theme.withAlpha(M3Theme.m3OnPrimary, 0.82)
+        ? M3Theme.withAlpha(M3Theme.m3OnPrimaryTone, 0.82)
         : M3Theme.m3OnSurfaceVariant
 
     Rectangle {
@@ -143,7 +143,7 @@ Item {
             anchors.rightMargin: 40
             anchors.verticalCenter: parent.verticalCenter
             color: root.active
-                ? M3Theme.withAlpha(M3Theme.m3OnPrimary, 0.24)
+                ? M3Theme.withAlpha(M3Theme.m3OnPrimaryTone, 0.24)
                 : M3Theme.withAlpha(M3Theme.m3OutlineVariant, 0.55)
         }
 

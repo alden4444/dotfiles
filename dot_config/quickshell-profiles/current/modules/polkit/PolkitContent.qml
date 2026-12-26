@@ -4,13 +4,9 @@ import "../../theme"
 import "../../services"
 import "../../components"
 
-// Polkit auth prompt shown INSIDE the bar island (it morphs into this, see Bar.qml).
-// Same security rules as the old standalone dialog, don't loosen any of 'em:
-//  * shows the REAL action (message + action id) so an app can't fake a generic prompt;
-//  * the island holds EXCLUSIVE keyboard focus while morphed (Bar sets that) so
-//    keystrokes can't leak to whatever's behind it;
-//  * submits ONLY through flow.submit(). polkitd decides, we never check the password;
-//  * dismiss (Esc / click-outside / Cancel) cancels the request (fail closed).
+// Material 3 Expressive Polkit Authentication Prompt (hosted inside Bar.qml's morphHost).
+// Preserves all security invariants: real message + Google Sans Code actionId, exclusive focus,
+// fail-closed cancel on Esc/Cancel/backdrop, and polkitd-only flow.submit().
 Item {
     id: root
 
@@ -48,7 +44,6 @@ Item {
         }
     }
 
-    // Wrong password? Clear it and refocus so they can have another go.
     Connections {
         target: Polkit.flow
         ignoreUnknownSignals: true
@@ -63,106 +58,134 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        spacing: Theme.s3
+        spacing: 12
 
-        // header: lock icon + title
+        // 1. Header: Tonal Shield Badge + Title
         Row {
-            spacing: Theme.s2
-            Icon {
+            spacing: 12
+
+            Rectangle {
+                width: 36
+                height: 36
+                radius: 12
                 anchors.verticalCenter: parent.verticalCenter
-                name: "lock"; color: Theme.accent
+                color: root.statusIsError ? Theme.m3ErrorContainer : Theme.m3PrimaryContainer
+
+                Text {
+                    anchors.centerIn: parent
+                    text: root.statusIsError ? "gpp_bad" : "admin_panel_settings"
+                    color: root.statusIsError ? Theme.m3OnErrorContainer : Theme.m3OnPrimaryContainer
+                    font.family: Theme.m3FontIcon
+                    font.pixelSize: 20
+                    font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                }
             }
-            StyledText {
+
+            Column {
                 anchors.verticalCenter: parent.verticalCenter
-                variant: "header"
-                text: "Authentication Required"
-                color: Theme.inkPrimary
+                spacing: 1
+
+                Text {
+                    text: "Authentication Required"
+                    color: Theme.m3OnSurface
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 15
+                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                }
+
+                Text {
+                    visible: Boolean(root.flow && (root.flow.actionId || "") !== "")
+                    text: root.flow ? (root.flow.actionId || "") : ""
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: "Google Sans Code"
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
+                }
             }
         }
 
-        // the real action they're authorizing, so a rogue app can't spoof a vague one
-        StyledText {
+        // 2. Real Action Description
+        Text {
             width: parent.width
             wrapMode: Text.Wrap
-            variant: "body"
             text: root.flow ? (root.flow.message || "An application is requesting elevated privileges.") : ""
-            color: Theme.inkPrimary
-        }
-        StyledText {
-            width: parent.width
-            visible: root.flow && (root.flow.actionId || "") !== ""
-            elide: Text.ElideRight
-            variant: "caption"
-            text: root.flow ? root.flow.actionId : ""
-            color: Theme.inkDim
+            color: Theme.m3OnSurface
+            font.family: Theme.m3FontSans
+            font.pixelSize: 13
+            font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
         }
 
-        // password field, masked unless polkit says the response should show
+        // 3. Morphing Password Container (23px stadium pill -> 14px error container)
         Rectangle {
             width: parent.width
-            height: 44
-            radius: Theme.rMd
-            color: Theme.fillLow
-            border.color: root.statusIsError ? Theme.bad : Theme.hairline
-            border.width: 1
+            height: 46
+            radius: root.statusIsError ? 14 : 23
+            color: root.statusIsError ? Theme.m3ErrorContainer : Theme.m3SurfaceContainerHigh
+            border.width: (root.statusIsError || pwField.activeFocus) ? 2 : 1
+            border.color: root.statusIsError
+                ? Theme.m3Error
+                : (pwField.activeFocus ? Theme.m3PrimaryTone : Theme.alpha(Theme.m3OutlineVariant, 0.45))
+
+            Behavior on radius {
+                NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
+            }
+            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+            Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
             TextInput {
                 id: pwField
                 anchors.fill: parent
-                anchors.leftMargin: Theme.s3
-                anchors.rightMargin: Theme.s3
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: (root.flow && root.flow.responseVisible) ? TextInput.Normal : TextInput.Password
                 passwordCharacter: "•"
-                color: Theme.inkPrimary
-                font.family: Theme.fontBody
-                font.pixelSize: Theme.fsBody
+                color: root.statusIsError ? Theme.m3OnErrorContainer : Theme.m3OnSurface
+                selectionColor: Theme.alpha(Theme.m3PrimaryTone, 0.35)
+                font.family: Theme.m3FontSans
+                font.pixelSize: 14
                 clip: true
                 enabled: root.flow ? root.flow.isResponseRequired : false
                 onAccepted: root.submit()
                 Keys.onEscapePressed: root.cancel()
 
-                StyledText {
+                Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pwField.text === ""
-                    variant: "body"
                     text: (root.flow && root.flow.inputPrompt) ? root.flow.inputPrompt : "Password"
-                    color: Theme.inkFaint
+                    color: root.statusIsError ? Theme.m3OnErrorContainer : Theme.m3OnSurfaceVariant
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 13
                 }
             }
         }
 
-        // status line: "Authenticating..." while it checks, error on a failure
-        StyledText {
+        // 4. Status / Error Line
+        Text {
             width: parent.width
             wrapMode: Text.Wrap
             visible: root.statusText !== ""
-            variant: "caption"
             text: root.statusText
-            color: root.statusIsError ? Theme.bad : Theme.inkDim
+            color: root.statusIsError ? Theme.m3Error : Theme.m3OnSurfaceVariant
+            font.family: Theme.m3FontSans
+            font.pixelSize: 12
+            font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
         }
 
-        // buttons
+        // 5. Morphing Action Buttons
         Row {
             anchors.right: parent.right
-            spacing: Theme.s2
+            spacing: 8
 
-            Rectangle {
-                width: cancelLabel.implicitWidth + Theme.s4
-                height: 34
-                radius: Theme.rMd
-                color: cancelMa.containsMouse ? Theme.fillHigh : Theme.fillLow
-                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                StyledText { id: cancelLabel; anchors.centerIn: parent; variant: "label"; text: "Cancel"; color: Theme.inkPrimary }
-                MouseArea { id: cancelMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.cancel() }
+            StyledButton {
+                text: "Cancel"
+                variant: "ghost"
+                onClicked: root.cancel()
             }
-            Rectangle {
-                width: authLabel.implicitWidth + Theme.s4
-                height: 34
-                radius: Theme.rMd
-                color: Theme.accent
-                StyledText { id: authLabel; anchors.centerIn: parent; variant: "label"; font.weight: Theme.wMedium; text: "Authenticate"; color: Theme.onAccent }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.submit() }
+            StyledButton {
+                text: "Authenticate"
+                variant: "accent"
+                onClicked: root.submit()
             }
         }
     }

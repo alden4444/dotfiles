@@ -560,6 +560,7 @@ PanelWindow {
                         width: parent.width
                         icon: BrightnessService.focusedPct > 50 ? "light_mode" : "brightness_medium"
                         iconActive: true
+                        reserveTrailingSlot: true
                         value: BrightnessService.focusedPct / 100.0
                         readout: `${BrightnessService.focusedPct}%`
                         onMoved: ratio => BrightnessService.setFocusedBrightness(Math.round(ratio * 100), false)

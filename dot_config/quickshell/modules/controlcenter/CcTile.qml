@@ -4,9 +4,9 @@ import "../../config"
 
 // Pixel 9 / Android 16 Material 3 Expressive Quick Settings Pill Toggle.
 // Expressive state morphing:
-//   - Inactive (!on): 20px (m3CornerLargeIncreased) tonal card in m3SurfaceContainerHigh, outlined icon
+//   - Inactive (!on): 20px (m3CornerLargeIncreased) tonal card in m3SurfaceContainer, outlined icon
 //   - Pressed:        12px (m3CornerMedium) squircle + 0.97 scale on m3FastSpatialBezier
-//   - Active (on):    32px (full stadium pill) in m3Primary with m3OnPrimary ink and filled icon
+//   - Active (on):    32px (full stadium pill) in m3PrimaryTone with m3OnPrimaryTone ink and filled icon
 Item {
     id: tile
 
@@ -33,13 +33,14 @@ Item {
         ? Theme.m3CornerMedium
         : (on ? height / 2 : Theme.m3CornerLargeIncreased)
 
-    readonly property color _bgColor: on ? Theme.m3Primary : Theme.m3SurfaceContainerHigh
-    readonly property color _inkColor: on ? Theme.m3OnPrimary : Theme.m3OnSurface
+    readonly property color _bgColor: on ? Theme.m3PrimaryTone : Theme.m3SurfaceContainer
+    readonly property color _inkColor: on ? Theme.m3OnPrimaryTone : Theme.m3OnSurface
     readonly property color _subColor: on
-        ? Theme.alpha(Theme.m3OnPrimary, 0.80)
+        ? Theme.alpha(Theme.m3OnPrimaryTone, 0.80)
         : Theme.m3OnSurfaceVariant
 
     readonly property string _m3Glyph: {
+        if (icon === "ethernet") return "lan";
         if (icon === "wifi") return on ? "wifi" : "wifi_off";
         if (icon === "volume") return on ? "volume_up" : "volume_off";
         if (icon === "volumeMuted") return "volume_off";
@@ -82,7 +83,7 @@ Item {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: tile.hasMenu ? Math.max(0, parent.width - 34) : parent.width
+            width: tile.hasMenu ? Math.max(0, parent.width - 36) : parent.width
             color: tile._inkColor
             opacity: tile.mainPressed ? Theme.m3StatePressed : (tile.mainHovered ? Theme.m3StateHover : 0.0)
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
@@ -90,13 +91,12 @@ Item {
 
         Row {
             anchors.left: parent.left
-            anchors.leftMargin: 14
+            anchors.leftMargin: 16
             anchors.right: tile.hasMenu ? splitDiv.left : parent.right
-            anchors.rightMargin: 8
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
+            spacing: 12
 
-            // Expressive variable Material Symbol (morphs FILL 0 -> 1 & wght 400 -> 600)
             Item {
                 id: iconWrap
                 width: 22
@@ -174,28 +174,28 @@ Item {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: tile.hasMenu ? Math.max(0, parent.width - 34) : parent.width
+            width: tile.hasMenu ? Math.max(0, parent.width - 36) : parent.width
             cursorShape: Qt.PointingHandCursor
             onClicked: tile.toggled()
         }
 
-        // Split sub-view chevron button on trailing 34px edge
+        // Split sub-view chevron button on trailing 36px edge
         Rectangle {
             id: splitDiv
             visible: tile.hasMenu
             width: 1
             height: 24
             anchors.right: parent.right
-            anchors.rightMargin: 34
+            anchors.rightMargin: 36
             anchors.verticalCenter: parent.verticalCenter
             color: tile.on
-                ? Theme.alpha(Theme.m3OnPrimary, 0.24)
+                ? Theme.alpha(Theme.m3OnPrimaryTone, 0.24)
                 : Theme.alpha(Theme.m3OutlineVariant, 0.55)
         }
 
         Item {
             visible: tile.hasMenu
-            width: 34
+            width: 36
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom

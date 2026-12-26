@@ -2,11 +2,9 @@ import QtQuick
 import "../../theme"
 
 // Official Android 16 / Material 3 Expressive Split-Track Slider:
-// - Leading morphing tonal icon button (circle -> squircle when muted/pressed)
-// - Active left track (m3Primary) with 16px outer stadium cap & 4px inner gap corner
-// - Vertical 4x36 stop-bar thumb (expands to 6x40 while dragging on m3FastSpatialBezier)
-// - Inactive right track (m3SecondaryContainer) with 4px inner corner, 16px outer cap, and 4px end-stop dot
-// - Tabular percentage readout + optional trailing sub-menu icon button
+// - Exact pixel-aligned left and right track bounds across rows (`reserveTrailingSlot`)
+// - Clean 6px breathing gap on each side of the 4x36 vertical stop-bar handle (`gapHalf = 8`)
+// - Crisp 4px inner track corners facing the vertical bar, 14px outer stadium caps
 Item {
     id: root
 
@@ -17,6 +15,7 @@ Item {
     property string glyph: ""
     property bool muted: false
     property string trailingIcon: ""
+    property bool reserveTrailingSlot: false
     signal moved(real value)
     signal iconClicked()
     signal trailingClicked()
@@ -29,6 +28,7 @@ Item {
     readonly property real effectiveRatio: muted ? 0 : ratio
     readonly property bool dragging: trackMouse.pressed
     readonly property string readoutText: muted ? "Mute" : `${Math.round(ratio * 100)}%`
+    readonly property bool hasTrailingSlot: trailingIcon !== "" || reserveTrailingSlot
 
     readonly property string _m3Glyph: {
         if (muted || icon === "volumeMuted") return "volume_off";
@@ -38,7 +38,7 @@ Item {
         return icon !== "" ? icon : "tune";
     }
 
-    // 1. Leading Morphing Tonal Icon Button
+    // 1. Leading Morphing Tonal Icon Button (36x36)
     Rectangle {
         id: leadBtn
         width: 36
@@ -46,7 +46,7 @@ Item {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         radius: leadMouse.pressed ? 10 : (root.muted ? 12 : 18)
-        color: root.muted ? Theme.m3SurfaceContainerHighest : Theme.m3PrimaryContainer
+        color: root.muted ? Theme.m3SurfaceContainerHigh : Theme.m3PrimaryContainer
         scale: leadMouse.pressed ? 0.92 : 1.0
 
         Behavior on radius {
@@ -96,65 +96,70 @@ Item {
         }
     }
 
-    // 2. Trailing Sub-View Trigger Button (optional, e.g. Audio devices)
-    Rectangle {
-        id: trailBtn
-        visible: root.trailingIcon !== ""
+    // 2. Trailing Slot (34x34 button or reserved blank spacer so stacked sliders align 1:1)
+    Item {
+        id: trailSlot
+        visible: root.hasTrailingSlot
         width: visible ? 34 : 0
         height: 34
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        radius: trailMouse.pressed ? 10 : 17
-        color: Theme.m3SurfaceContainerHighest
-        scale: trailMouse.pressed ? 0.92 : 1.0
-
-        Behavior on radius {
-            NumberAnimation {
-                duration: Theme.dur(Theme.m3FastSpatialMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3FastSpatialBezier
-            }
-        }
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.dur(Theme.m3FastSpatialMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3FastSpatialBezier
-            }
-        }
-
-        HoverHandler { id: trailHover; cursorShape: Qt.PointingHandCursor }
 
         Rectangle {
+            visible: root.trailingIcon !== ""
             anchors.fill: parent
-            radius: parent.radius
-            color: Theme.m3OnSurfaceVariant
-            opacity: trailMouse.pressed ? Theme.m3StatePressed : (trailHover.hovered ? Theme.m3StateHover : 0.0)
-        }
+            radius: trailMouse.pressed ? 10 : 17
+            color: Theme.m3SurfaceContainerHigh
+            scale: trailMouse.pressed ? 0.92 : 1.0
 
-        Text {
-            anchors.centerIn: parent
-            text: root.trailingIcon
-            color: Theme.m3OnSurfaceVariant
-            font.family: Theme.m3FontIcon
-            font.pixelSize: 17
-            font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
-        }
+            Behavior on radius {
+                NumberAnimation {
+                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                }
+            }
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                }
+            }
 
-        MouseArea {
-            id: trailMouse
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.trailingClicked()
+            HoverHandler { id: trailHover; cursorShape: Qt.PointingHandCursor }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: Theme.m3OnSurfaceVariant
+                opacity: trailMouse.pressed ? Theme.m3StatePressed : (trailHover.hovered ? Theme.m3StateHover : 0.0)
+            }
+
+            Text {
+                anchors.centerIn: parent
+                text: root.trailingIcon
+                color: Theme.m3OnSurfaceVariant
+                font.family: Theme.m3FontIcon
+                font.pixelSize: 17
+                font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+            }
+
+            MouseArea {
+                id: trailMouse
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.trailingClicked()
+            }
         }
     }
 
-    // 3. Tabular Percentage Readout
+    // 3. Fixed-Width Tabular Percentage Column (42px)
     Text {
         id: readoutLbl
-        width: 40
-        anchors.right: trailBtn.visible ? trailBtn.left : parent.right
-        anchors.rightMargin: trailBtn.visible ? 8 : 0
+        width: 42
+        anchors.right: trailSlot.visible ? trailSlot.left : parent.right
+        anchors.rightMargin: trailSlot.visible ? 8 : 0
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
         text: root.readoutText
@@ -169,7 +174,7 @@ Item {
         })
     }
 
-    // 4. Split Track + Vertical Stop-Bar Thumb
+    // 4. Split Track + Vertical Stop-Bar Handle
     Item {
         id: trackZone
         anchors.left: leadBtn.right
@@ -179,22 +184,24 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
-        readonly property int gapHalf: root.dragging ? 7 : 6
-        readonly property real splitX: Math.max(4, Math.min(width - 4, width * root.effectiveRatio))
+        readonly property real barW: root.dragging ? 5 : 4
+        // 6px clear gap on each side of the handle bar
+        readonly property real gapHalf: barW / 2 + 6
+        readonly property real splitX: Math.max(barW / 2, Math.min(width - barW / 2, width * root.effectiveRatio))
 
-        // Active Left Segment
+        // Active Left Segment (14px outer stadium cap, 4px inner corner facing the bar)
         Rectangle {
             readonly property real segW: Math.max(0, trackZone.splitX - trackZone.gapHalf)
-            visible: segW > 2
+            visible: segW > 3
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             width: segW
-            height: 30
-            topLeftRadius: 15
-            bottomLeftRadius: 15
-            topRightRadius: 4
-            bottomRightRadius: 4
-            color: root.muted ? Theme.m3Outline : Theme.m3Primary
+            height: 28
+            topLeftRadius: Math.min(14, segW / 2)
+            bottomLeftRadius: Math.min(14, segW / 2)
+            topRightRadius: Math.min(4, segW / 2)
+            bottomRightRadius: Math.min(4, segW / 2)
+            color: root.muted ? Theme.m3Outline : Theme.m3PrimaryTone
 
             Behavior on width {
                 enabled: !root.dragging
@@ -207,18 +214,18 @@ Item {
             Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
 
-        // Inactive Right Segment
+        // Inactive Right Segment (4px inner corner facing the bar, 14px outer stadium cap)
         Rectangle {
             readonly property real segW: Math.max(0, trackZone.width - trackZone.splitX - trackZone.gapHalf)
-            visible: segW > 2
+            visible: segW > 3
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: segW
-            height: 30
-            topLeftRadius: 4
-            bottomLeftRadius: 4
-            topRightRadius: 15
-            bottomRightRadius: 15
+            height: 28
+            topLeftRadius: Math.min(4, segW / 2)
+            bottomLeftRadius: Math.min(4, segW / 2)
+            topRightRadius: Math.min(14, segW / 2)
+            bottomRightRadius: Math.min(14, segW / 2)
             color: Theme.m3SecondaryContainer
 
             Behavior on width {
@@ -231,9 +238,9 @@ Item {
             }
             Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
-            // Official M3 4dp End-Stop Indicator Dot
+            // Official M3 4dp End-Stop Dot
             Rectangle {
-                visible: parent.width > 16
+                visible: parent.width > 18
                 width: 4
                 height: 4
                 radius: 2
@@ -241,19 +248,19 @@ Item {
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.m3OnSecondaryContainer
-                opacity: 0.7
+                opacity: 0.72
             }
         }
 
-        // Vertical Stop-Bar Handle
+        // Vertical Stop-Bar Handle (sits cleanly centred in the 12px gap between segments)
         Rectangle {
             id: handle
-            width: root.dragging ? 6 : 4
+            width: trackZone.barW
             height: root.dragging ? 40 : 36
             radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             x: trackZone.splitX - width / 2
-            color: root.muted ? Theme.m3Outline : Theme.m3Primary
+            color: root.muted ? Theme.m3Outline : Theme.m3PrimaryTone
 
             Behavior on x {
                 enabled: !root.dragging

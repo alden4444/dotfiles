@@ -180,7 +180,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clk.date, Config.clock24h ? "HH:mm" : "h:mm")
-            color: Theme.m3Primary
+            color: Theme.m3PrimaryTone
             font.family: Theme.m3FontSans
             font.pixelSize: Math.round(Math.min(132, Math.max(96, root.height * 0.106)))
             font.letterSpacing: -3
@@ -280,7 +280,7 @@ Item {
             border.width: (root.hasError || root.hasInput || pwField.activeFocus) ? 2 : 1
             border.color: root.hasError
                 ? Theme.m3Error
-                : ((root.hasInput || pwField.activeFocus) ? Theme.m3Primary : Theme.alpha(Theme.m3OutlineVariant, 0.55))
+                : ((root.hasInput || pwField.activeFocus) ? Theme.m3PrimaryTone : Theme.alpha(Theme.m3OutlineVariant, 0.55))
 
             transform: Translate { id: shakeTx; x: 0 }
 
@@ -361,7 +361,7 @@ Item {
                         height: 20
                         radius: 1
                         anchors.verticalCenter: parent.verticalCenter
-                        color: root.hasError ? Theme.m3Error : Theme.m3Primary
+                        color: root.hasError ? Theme.m3Error : Theme.m3PrimaryTone
                         visible: pwField.activeFocus
                         SequentialAnimation on opacity {
                             running: pwField.cursorVisible && pwField.activeFocus
@@ -388,7 +388,7 @@ Item {
                     height: 40
                     anchors.verticalCenter: parent.verticalCenter
                     radius: submitMa.pressed ? 10 : (LockState.buffer.length > 0 ? 14 : 20)
-                    color: LockState.buffer.length > 0 ? Theme.m3Primary : Theme.m3SurfaceContainerHighest
+                    color: LockState.buffer.length > 0 ? Theme.m3PrimaryTone : Theme.m3SurfaceContainerHighest
                     scale: submitMa.pressed ? 0.92 : 1.0
 
                     Behavior on radius {
@@ -410,7 +410,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: "arrow_forward"
-                        color: LockState.buffer.length > 0 ? Theme.m3OnPrimary : Theme.m3OnSurfaceVariant
+                        color: LockState.buffer.length > 0 ? Theme.m3OnPrimaryTone : Theme.m3OnSurfaceVariant
                         font.family: Theme.m3FontIcon
                         font.pixelSize: 20
                         font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })

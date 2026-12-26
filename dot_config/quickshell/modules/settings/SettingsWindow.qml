@@ -4,46 +4,43 @@ import "../../theme"
 import "../../config"
 import "../../components"
 
-// Settings as its OWN floating desktop window (not an island morph anymore). Two panes,
-// modelled on macOS System Settings: a sidebar (search + category list with tinted icons)
-// on the left, a detail pane (back/forward, a header block, then grouped rows) on the
-// right. No title-bar buttons by request. It's a real toplevel — on Hyprland add a float
-// windowrule for it (title "Settings") so it doesn't tile. Backed by Config like before.
+// Material 3 Expressive Floating Settings Window.
+// Two-pane layout matching Nautilus / Quick Settings M3X dark-theme tokens:
+//   - Left tonal navigation rail (m3SurfaceContainerLowest) with stadium search pill & morphing category pills
+//   - Right detail pane (m3Surface) with hero category header, 22px m3SurfaceContainerLow grouped cards,
+//     M3X split-track Sliders, and M3X morphing Toggles.
+// Keeps the exact 5 existing inline component names (SliderRow, ToggleRow, LinkRow, TextRow, SectionLabel)
+// so Quickshell hot-reloads in place without restarting the live daemon.
 FloatingWindow {
     id: win
 
-    implicitWidth: 860
-    implicitHeight: 580
+    implicitWidth: 880
+    implicitHeight: 600
     minimumSize: Qt.size(720, 480)
-    color: Theme.base   // black shell surface, elevation comes from the surface* tokens
+    color: Theme.m3Surface
     title: "Settings"
 
-    // shown while GlobalState.settingsOpen; Esc / the toggle shortcut clear that state
     visible: GlobalState.settingsOpen
 
     property int currentIndex: 0
     property string filter: ""
 
-    // sidebar categories: each maps to a page of the existing settings. `c` is the tint for
-    // the little rounded icon, `glyph` a Material Symbols Rounded ligature name (the font
-    // shapes the name text into its icon), `desc` the header blurb.
     readonly property var cats: [
-        { key: "bar",        label: "Bar & Island",   glyph: "web_asset",        c: "#3b82f6", desc: "Shape and size of the island, the notch, and the Game Mode bar." },
-        { key: "media",      label: "Media",          glyph: "music_note",       c: "#e0457b", desc: "The now-playing card inside the expanded island." },
-        { key: "clock",      label: "Clock & Date",   glyph: "schedule",         c: "#f2a33c", desc: "Time format and the date dial under the clock." },
-        { key: "appearance", label: "Appearance",     glyph: "palette",          c: "#7c6cf0", desc: "Theme, wallpaper, fonts, corners, and surface depth." },
-        { key: "motion",     label: "Motion",         glyph: "animation",        c: "#22b8cf", desc: "How fast the shell animates, or whether it animates at all." },
-        { key: "launcher",   label: "Launcher",       glyph: "search",           c: "#2fb463", desc: "Size of the app launcher and its result rows." },
-        { key: "notif",      label: "Notifications",  glyph: "notifications",    c: "#ef4444", desc: "How long popups stay up and how much they show." },
-        { key: "cc",         label: "Control Center", glyph: "tune",             c: "#14b8a6", desc: "Grid columns, sections, sizing, and the tiles inside." },
-        { key: "lock",       label: "Lock Screen",    glyph: "lock",             c: "#8b5cf6", desc: "Blur, dimming, and the password field." },
-        { key: "system",     label: "System",         glyph: "settings",         c: "#94a3b8", desc: "Key steps, thresholds, and hardware polling." }
+        { key: "bar",        label: "Bar & Island",   glyph: "web_asset",      desc: "Shape and size of the island, the notch, and the Game Mode bar." },
+        { key: "media",      label: "Media",          glyph: "music_note",     desc: "The now-playing card inside the expanded island." },
+        { key: "clock",      label: "Clock & Date",   glyph: "schedule",       desc: "Time format and the date dial under the clock." },
+        { key: "appearance", label: "Appearance",     glyph: "palette",        desc: "Theme, wallpaper, fonts, corners, and surface depth." },
+        { key: "motion",     label: "Motion",         glyph: "animation",      desc: "How fast the shell animates, or whether it animates at all." },
+        { key: "launcher",   label: "Launcher",       glyph: "search",         desc: "Size of the app launcher and its result rows." },
+        { key: "notif",      label: "Notifications",  glyph: "notifications",  desc: "How long popups stay up and how much they show." },
+        { key: "cc",         label: "Quick Settings", glyph: "tune",           desc: "Grid columns, sections, sizing, and the tiles inside." },
+        { key: "lock",       label: "Lock Screen",    glyph: "lock",           desc: "Lock screen presentation and password input behaviour." },
+        { key: "system",     label: "System",         glyph: "settings",       desc: "Key steps, thresholds, and hardware polling." }
     ]
     readonly property var cat: cats[currentIndex]
 
-    // ── reusable grouped-row bits (a card is just a rounded surfacePanel wrapping these) ──
+    // ── Reusable M3X Grouped Row Primitives (existing names preserved for hot-reload) ──
 
-    // label left, live value right, full-width slider below. `first` drops the top divider.
     component SliderRow: Item {
         id: sr
         property string label: ""
@@ -54,31 +51,53 @@ FloatingWindow {
         property bool first: false
         signal moved(real v)
         width: parent ? parent.width : 0
-        implicitHeight: 66
+        implicitHeight: 74
+
         Rectangle {
             visible: !sr.first
-            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4 }
-            height: 1; color: Theme.hairline
+            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
+            height: 1
+            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
         }
-        StyledText {
+
+        Text {
             id: srLabel
-            anchors { left: parent.left; leftMargin: Theme.s4; top: parent.top; topMargin: Theme.s3 }
-            variant: "label"; text: sr.label; color: Theme.inkPrimary
+            anchors { left: parent.left; leftMargin: 16; top: parent.top; topMargin: 13 }
+            text: sr.label
+            color: Theme.m3OnSurface
+            font.family: Theme.m3FontSans
+            font.pixelSize: 13
+            font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
         }
-        StyledText {
-            anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: srLabel.verticalCenter }
-            variant: "label"; font.features: { "tnum": 1 }
-            text: Math.round(sr.value) + (sr.unit ? " " + sr.unit : "")
-            color: Theme.inkDim
+
+        Rectangle {
+            anchors { right: parent.right; rightMargin: 16; verticalCenter: srLabel.verticalCenter }
+            height: 22
+            width: srValTxt.implicitWidth + 14
+            radius: 11
+            color: Theme.m3SurfaceContainerHigh
+
+            Text {
+                id: srValTxt
+                anchors.centerIn: parent
+                text: Math.round(sr.value) + (sr.unit ? " " + sr.unit : "")
+                color: Theme.m3OnSurfaceVariant
+                font.family: Theme.m3FontSans
+                font.pixelSize: 11
+                font.features: ({ "tnum": 1 })
+                font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+            }
         }
+
         Slider {
-            anchors { left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4; top: srLabel.bottom; topMargin: Theme.s2 }
-            from: sr.from; to: sr.to; value: sr.value
-            onMoved: sr.moved(value)
+            anchors { left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16; top: srLabel.bottom; topMargin: 8 }
+            from: sr.from
+            to: sr.to
+            value: sr.value
+            onMoved: val => sr.moved(val)
         }
     }
 
-    // label left, toggle right.
     component ToggleRow: Item {
         id: tr
         property string label: ""
@@ -86,24 +105,31 @@ FloatingWindow {
         property bool checked: false
         signal toggled(bool v)
         width: parent ? parent.width : 0
-        implicitHeight: 48
+        implicitHeight: 52
+
         Rectangle {
             visible: !tr.first
-            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4 }
-            height: 1; color: Theme.hairline
+            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
+            height: 1
+            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
         }
-        StyledText {
-            anchors { left: parent.left; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-            variant: "label"; text: tr.label; color: Theme.inkPrimary
+
+        Text {
+            anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+            text: tr.label
+            color: Theme.m3OnSurface
+            font.family: Theme.m3FontSans
+            font.pixelSize: 13
+            font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
         }
+
         Toggle {
-            anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
             checked: tr.checked
             onToggled: v => tr.toggled(v)
         }
     }
 
-    // label left, value + chevron right, whole row is a button (hands off to a morph).
     component LinkRow: Item {
         id: lr
         property string label: ""
@@ -111,27 +137,55 @@ FloatingWindow {
         property bool first: false
         signal activated()
         width: parent ? parent.width : 0
-        implicitHeight: 48
+        implicitHeight: 52
+
         Rectangle {
             anchors.fill: parent
-            color: lrMa.containsMouse ? Theme.fillLow : "transparent"
-            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
+            anchors.margins: 4
+            radius: 16
+            color: lrMa.containsMouse ? Theme.m3SurfaceContainerHigh : "transparent"
+            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
+
         Rectangle {
             visible: !lr.first
-            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4 }
-            height: 1; color: Theme.hairline
+            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
+            height: 1
+            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
         }
-        StyledText {
-            anchors { left: parent.left; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-            variant: "label"; text: lr.label; color: Theme.inkPrimary
+
+        Text {
+            anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+            text: lr.label
+            color: Theme.m3OnSurface
+            font.family: Theme.m3FontSans
+            font.pixelSize: 13
+            font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
         }
+
         Row {
-            anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-            spacing: Theme.s1
-            StyledText { anchors.verticalCenter: parent.verticalCenter; variant: "label"; text: lr.value; color: Theme.inkDim }
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: "back"; rotation: 180; size: 14; color: Theme.inkFaint }
+            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+            spacing: 6
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: lr.value
+                color: Theme.m3OnSurfaceVariant
+                font.family: Theme.m3FontSans
+                font.pixelSize: 12
+                font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "chevron_right"
+                color: Theme.m3OnSurfaceVariant
+                font.family: Theme.m3FontIcon
+                font.pixelSize: 18
+                font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+            }
         }
+
         MouseArea {
             id: lrMa
             anchors.fill: parent
@@ -141,7 +195,6 @@ FloatingWindow {
         }
     }
 
-    // label left, editable text field right (font names and the like).
     component TextRow: Item {
         id: txr
         property string label: ""
@@ -149,47 +202,51 @@ FloatingWindow {
         property bool first: false
         signal committed(string t)
         width: parent ? parent.width : 0
-        implicitHeight: 48
+        implicitHeight: 54
+
         Rectangle {
             visible: !txr.first
-            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4 }
-            height: 1; color: Theme.hairline
+            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
+            height: 1
+            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
         }
-        StyledText {
-            anchors { left: parent.left; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-            variant: "label"; text: txr.label; color: Theme.inkPrimary
+
+        Text {
+            anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+            text: txr.label
+            color: Theme.m3OnSurface
+            font.family: Theme.m3FontSans
+            font.pixelSize: 13
+            font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
         }
+
         Rectangle {
-            anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-            width: Math.min(240, parent.width * 0.5); height: 30
-            radius: Theme.rSm
-            // Focused = lifted fill + accent ring; unfocused = EXACTLY the resting look it
-            // had before it was ever clicked. Both properties animate back, so clicking away
-            // leaves no lingering highlight.
-            color: tf.activeFocus ? Theme.fillHigh : Theme.fillLow
-            border.width: 1
-            border.color: tf.activeFocus ? Theme.accent : "transparent"
-            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-            Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
+            anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+            width: Math.min(250, parent.width * 0.5)
+            height: 34
+            radius: 17
+            color: Theme.m3SurfaceContainerHigh
+            border.width: tf.activeFocus ? 2 : 1
+            border.color: tf.activeFocus ? Theme.m3PrimaryTone : Theme.alpha(Theme.m3OutlineVariant, 0.35)
+            Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
             TextInput {
                 id: tf
                 anchors.fill: parent
-                anchors.leftMargin: Theme.s2
-                anchors.rightMargin: Theme.s2
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
-                color: Theme.inkPrimary
-                font.family: Theme.fontBody
-                font.pixelSize: Theme.fsLabel
+                color: Theme.m3OnSurface
+                selectionColor: Theme.alpha(Theme.m3PrimaryTone, 0.35)
+                font.family: Theme.m3FontSans
+                font.pixelSize: 13
                 text: txr.value
-                // commit on Enter or when focus leaves, not per keystroke (every letter
-                // would otherwise be a font lookup + a config write)
                 onAccepted: { txr.committed(text); win.dropFocus(); }
                 onActiveFocusChanged: if (!activeFocus && text !== txr.value) txr.committed(text)
                 Keys.onEscapePressed: { text = Qt.binding(() => txr.value); win.dropFocus(); }
             }
-            // I-beam on hover. NoButton so the TextInput still gets every click itself
-            // (caret placement, selection drags) — this only paints the cursor shape.
+
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
@@ -199,98 +256,110 @@ FloatingWindow {
         }
     }
 
-    // small caps section heading between cards
-    component SectionLabel: StyledText {
-        variant: "caption"
-        color: Theme.inkFaint
+    component SectionLabel: Text {
+        color: Theme.m3PrimaryTone
+        font.family: Theme.m3FontSans
+        font.pixelSize: 12
+        font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+        leftPadding: 6
+        topPadding: 4
     }
 
-    // No Esc-to-close: this is a normal desktop window, and Esc is too easy to hit while
-    // typing in a field (a font name, the search box) to have it throw the window away.
-    // Close it from the shortcut / `qs ipc call settings toggle` / the WM instead.
-
-    // Somewhere harmless to park keyboard focus. Text fields keep activeFocus (and so keep
-    // their focused fill + accent ring) until something else takes it — clicking empty space
-    // wouldn't otherwise release them, leaving a field lit up long after you'd moved on.
     Item { id: focusSink }
     function dropFocus() { focusSink.forceActiveFocus(); }
 
     Row {
         anchors.fill: parent
 
-        // click anywhere that isn't itself interactive → let go of the focused field
         TapHandler {
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: win.dropFocus()
         }
 
-        // ───────────────────────── sidebar ─────────────────────────
+        // ───────────────────────── M3X Tonal Navigation Sidebar ─────────────────────────
         Rectangle {
             id: sidebar
-            width: 236
+            width: 248
             height: parent.height
-            color: Theme.surfaceBase
+            color: Theme.m3SurfaceContainerLowest
+
+            // Crisp 1px tonal hairline separating sidebar from content pane
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 1
+                color: Theme.alpha(Theme.m3OutlineVariant, 0.32)
+            }
 
             Column {
                 anchors.fill: parent
-                anchors.margins: Theme.s3
-                spacing: Theme.s3
+                anchors.margins: 12
+                spacing: 12
 
-                // search
-                Item {
+                // M3X Stadium Search Pill
+                Rectangle {
                     id: searchRow
                     width: parent.width
-                    height: 34
+                    height: 38
+                    radius: 19
+                    color: Theme.m3SurfaceContainerHigh
+                    border.width: searchField.activeFocus ? 2 : 1
+                    border.color: searchField.activeFocus
+                        ? Theme.m3PrimaryTone
+                        : Theme.alpha(Theme.m3OutlineVariant, 0.35)
+                    Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
-                    Rectangle {
+                    MouseArea {
                         anchors.fill: parent
-                        radius: Theme.rSm
-                        // same focus treatment as the TextRow fields, and back to plain fillLow
-                        // the moment focus leaves
-                        color: searchField.activeFocus ? Theme.fillHigh : Theme.fillLow
-                        border.width: 1
-                        border.color: searchField.activeFocus ? Theme.accent : "transparent"
-                        Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                        Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                        // I-beam over the whole field (NoButton, so clicks still reach the input)
-                        MouseArea {
-                            anchors.fill: parent
-                            acceptedButtons: Qt.NoButton
-                            hoverEnabled: true
-                            cursorShape: Qt.IBeamCursor
+                        acceptedButtons: Qt.NoButton
+                        hoverEnabled: true
+                        cursorShape: Qt.IBeamCursor
+                    }
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 8
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "search"
+                            color: searchField.activeFocus ? Theme.m3PrimaryTone : Theme.m3OnSurfaceVariant
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 17
+                            font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
                         }
-                        Row {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.s3
-                            anchors.rightMargin: Theme.s3
-                            spacing: Theme.s2
-                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 14; color: Theme.inkFaint }
-                            TextInput {
-                                id: searchField
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 30
-                                color: Theme.inkPrimary
-                                font.family: Theme.fontBody
-                                font.pixelSize: Theme.fsLabel
-                                clip: true
-                                onTextChanged: win.filter = text
-                                Text {
-                                    anchors.fill: parent
-                                    verticalAlignment: Text.AlignVCenter
-                                    visible: searchField.text === ""
-                                    text: "Search Settings"
-                                    color: Theme.inkFaint
-                                    font: searchField.font
-                                }
+
+                        TextInput {
+                            id: searchField
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 28
+                            color: Theme.m3OnSurface
+                            selectionColor: Theme.alpha(Theme.m3PrimaryTone, 0.35)
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 13
+                            clip: true
+                            onTextChanged: win.filter = text
+
+                            Text {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                visible: searchField.text === ""
+                                text: "Search settings"
+                                color: Theme.m3OnSurfaceVariant
+                                font: searchField.font
                             }
                         }
                     }
                 }
 
-                // category list
+                // Morphing M3X Navigation Pills
                 Column {
                     width: parent.width
-                    spacing: 2
+                    spacing: 4
+
                     Repeater {
                         model: win.cats
                         delegate: Rectangle {
@@ -301,46 +370,74 @@ FloatingWindow {
                             visible: win.filter === "" || modelData.label.toLowerCase().includes(win.filter.toLowerCase())
                             width: parent.width
                             height: 44
-                            radius: Theme.rMd
-                            // image.png style: monochrome, no accent. Selected = a subtle grey card,
-                            // hover = a fainter grey fill, otherwise transparent.
-                            color: catDel.selected ? Theme.fillHigh
-                                 : catMa.containsMouse ? Theme.fillLow : "transparent"
-                            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                            Row {
-                                anchors { left: parent.left; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                spacing: Theme.s2
-                                // circular badge, monochrome. Inverts on selection: a light disc with
-                                // a dark glyph, exactly like the reference's active row.
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 32; height: 32; radius: width / 2
-                                    // accent woven in: a faint accent-tinted disc with an accent
-                                    // glyph, flipping to a solid accent disc + ink-on-accent glyph
-                                    // when active. Tracks whatever accent matugen hands the theme.
-                                    color: catDel.selected ? Theme.accent : Theme.alpha(Theme.accent, 0.18)
-                                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData.glyph
-                                        font.family: "Material Symbols Rounded"
-                                        font.variableAxes: ({ "FILL": 1, "wght": 500, "opsz": 24 })
-                                        font.pixelSize: 18
-                                        color: catDel.selected ? Theme.onAccent : Theme.accent
-                                    }
-                                }
-                                StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    variant: "label"
-                                    text: modelData.label
-                                    color: Theme.inkPrimary
+                            radius: catMa.pressed ? 12 : (catDel.selected ? 22 : 14)
+                            color: catDel.selected
+                                ? Theme.m3SecondaryContainer
+                                : (catMa.containsMouse ? Theme.m3SurfaceContainer : "transparent")
+
+                            Behavior on radius {
+                                NumberAnimation {
+                                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                                    easing.type: Easing.Bezier
+                                    easing.bezierCurve: Theme.m3FastSpatialBezier
                                 }
                             }
+                            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                            Row {
+                                anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                                spacing: 10
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 30
+                                    height: 30
+                                    radius: catDel.selected ? 15 : 10
+                                    color: catDel.selected ? Theme.m3PrimaryTone : Theme.m3SurfaceContainerHigh
+
+                                    Behavior on radius {
+                                        NumberAnimation {
+                                            duration: Theme.dur(Theme.m3FastSpatialMs)
+                                            easing.type: Easing.Bezier
+                                            easing.bezierCurve: Theme.m3FastSpatialBezier
+                                        }
+                                    }
+                                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: catDel.modelData.glyph
+                                        font.family: Theme.m3FontIcon
+                                        font.pixelSize: 17
+                                        font.variableAxes: ({
+                                            "FILL": catDel.selected ? 1 : 0,
+                                            "wght": catDel.selected ? 600 : 400,
+                                            "GRAD": 0,
+                                            "opsz": 20
+                                        })
+                                        color: catDel.selected ? Theme.m3OnPrimaryTone : Theme.m3OnSurfaceVariant
+                                    }
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: catDel.modelData.label
+                                    color: catDel.selected ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 13
+                                    font.variableAxes: ({
+                                        "wght": catDel.selected ? 600 : 500,
+                                        "GRAD": Theme.m3OpticalGrad,
+                                        "ROND": 100
+                                    })
+                                }
+                            }
+
                             MouseArea {
                                 id: catMa
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                // plain arrow over sidebar rows (the reference doesn't use a pointing hand)
+                                cursorShape: Qt.PointingHandCursor
                                 onClicked: win.currentIndex = index
                             }
                         }
@@ -349,54 +446,92 @@ FloatingWindow {
             }
         }
 
-        // ───────────────────────── detail ─────────────────────────
+        // ───────────────────────── Detail Pane ─────────────────────────
         Item {
             id: detail
             width: parent.width - sidebar.width
             height: parent.height
 
-            readonly property int pad: Theme.s5
+            readonly property int pad: 22
 
-            // back / forward across categories
+            // Morphing Back / Forward Circle Buttons
             Row {
                 id: navRow
-                anchors { top: parent.top; left: parent.left; topMargin: Theme.s3; leftMargin: Theme.s4 }
-                height: 30
-                spacing: Theme.s1
+                anchors { top: parent.top; left: parent.left; topMargin: 12; leftMargin: 22 }
+                height: 34
+                spacing: 6
+
                 Rectangle {
-                    width: 34; height: 28; radius: Theme.rSm
-                    opacity: win.currentIndex > 0 ? 1 : 0.4
-                    color: (backMa.containsMouse && win.currentIndex > 0) ? Theme.fillHigh : Theme.fillLow
-                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                    Icon { anchors.centerIn: parent; name: "back"; size: 14; color: Theme.inkPrimary }
-                    MouseArea { id: backMa; anchors.fill: parent; enabled: win.currentIndex > 0; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.currentIndex-- }
+                    width: 34
+                    height: 34
+                    radius: backMa.pressed ? 10 : 17
+                    opacity: win.currentIndex > 0 ? 1.0 : 0.38
+                    color: Theme.m3SurfaceContainerHigh
+                    scale: backMa.pressed ? 0.92 : 1.0
+
+                    Behavior on radius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                    Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "chevron_left"
+                        color: Theme.m3OnSurfaceVariant
+                        font.family: Theme.m3FontIcon
+                        font.pixelSize: 19
+                        font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                    }
+                    MouseArea {
+                        id: backMa
+                        anchors.fill: parent
+                        enabled: win.currentIndex > 0
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.currentIndex--
+                    }
                 }
+
                 Rectangle {
-                    width: 34; height: 28; radius: Theme.rSm
-                    opacity: win.currentIndex < win.cats.length - 1 ? 1 : 0.4
-                    color: (fwdMa.containsMouse && win.currentIndex < win.cats.length - 1) ? Theme.fillHigh : Theme.fillLow
-                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                    Icon { anchors.centerIn: parent; name: "back"; rotation: 180; size: 14; color: Theme.inkPrimary }
-                    MouseArea { id: fwdMa; anchors.fill: parent; enabled: win.currentIndex < win.cats.length - 1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.currentIndex++ }
+                    width: 34
+                    height: 34
+                    radius: fwdMa.pressed ? 10 : 17
+                    opacity: win.currentIndex < win.cats.length - 1 ? 1.0 : 0.38
+                    color: Theme.m3SurfaceContainerHigh
+                    scale: fwdMa.pressed ? 0.92 : 1.0
+
+                    Behavior on radius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                    Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "chevron_right"
+                        color: Theme.m3OnSurfaceVariant
+                        font.family: Theme.m3FontIcon
+                        font.pixelSize: 19
+                        font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                    }
+                    MouseArea {
+                        id: fwdMa
+                        anchors.fill: parent
+                        enabled: win.currentIndex < win.cats.length - 1
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.currentIndex++
+                    }
                 }
             }
 
             Flickable {
                 id: flick
-                anchors { top: navRow.bottom; topMargin: Theme.s2; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors { top: navRow.bottom; topMargin: 10; left: parent.left; right: parent.right; bottom: parent.bottom }
                 contentWidth: width
                 contentHeight: contentCol.implicitHeight + detail.pad * 2
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                // Dragging with the left button must NOT pan the page: this is a desktop
-                // window, and a stray drag while reaching for a slider would fling the whole
-                // view. `interactive: false` kills drag AND the built-in wheel, so the wheel
-                // is handled explicitly below.
                 interactive: false
 
                 WheelHandler {
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onWheel: (ev) => {
+                    onWheel: ev => {
                         const dy = ev.angleDelta.y !== 0 ? ev.angleDelta.y : ev.pixelDelta.y;
                         if (dy === 0) return;
                         const maxY = Math.max(0, flick.contentHeight - flick.height);
@@ -404,49 +539,72 @@ FloatingWindow {
                     }
                 }
 
-                // keep the view in range when the page (or the window) changes size, so a
-                // short page can't leave you scrolled past its end
                 onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, Math.max(0, contentHeight - height)))
                 onHeightChanged: contentY = Math.max(0, Math.min(contentY, Math.max(0, contentHeight - height)))
 
                 Column {
                     id: contentCol
                     x: detail.pad
-                    y: 0
+                    y: 4
                     width: flick.width - detail.pad * 2
-                    spacing: Theme.s3
+                    spacing: 12
 
-                    // ── header block (icon + title + description), changes per category ──
+                    // ── Category Hero Header Card ──
                     Rectangle {
                         width: parent.width
-                        radius: Theme.rMd
-                        color: Theme.surfacePanel
-                        implicitHeight: headerCol.implicitHeight + Theme.s5 * 2
-                        Column {
-                            id: headerCol
-                            anchors.horizontalCenter: parent.horizontalCenter
+                        radius: 24
+                        color: Theme.m3SurfaceContainerLow
+                        implicitHeight: headerRow.implicitHeight + 36
+
+                        Row {
+                            id: headerRow
+                            anchors.left: parent.left
+                            anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - Theme.s5 * 2
-                            spacing: Theme.s2
+                            anchors.leftMargin: 20
+                            anchors.rightMargin: 20
+                            spacing: 16
+
                             Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 62; height: 62; radius: width / 2   // circular accent-tinted disc, like the sidebar badges
-                                color: Theme.alpha(Theme.accent, 0.18)
-                                Text { anchors.centerIn: parent; text: win.cat.glyph; font.family: "Material Symbols Rounded"; font.variableAxes: ({ "FILL": 1, "wght": 500, "opsz": 40 }); font.pixelSize: 34; color: Theme.accent }
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 54
+                                height: 54
+                                radius: 18
+                                color: Theme.m3PrimaryContainer
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: win.cat.glyph
+                                    color: Theme.m3OnPrimaryContainer
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 28
+                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 24 })
+                                }
                             }
-                            StyledText {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                variant: "title"
-                                text: win.cat.label
-                                color: Theme.inkPrimary
-                            }
-                            StyledText {
-                                width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.WordWrap
-                                variant: "label"
-                                text: win.cat.desc
-                                color: Theme.inkDim
+
+                            Column {
+                                width: Math.max(0, parent.width - 70)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 3
+
+                                Text {
+                                    width: parent.width
+                                    text: win.cat.label
+                                    color: Theme.m3OnSurface
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 19
+                                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    text: win.cat.desc
+                                    color: Theme.m3OnSurfaceVariant
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 12
+                                    font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                                }
                             }
                         }
                     }
@@ -455,58 +613,62 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "bar"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: barShapeCol.implicitHeight
                             Column {
                                 id: barShapeCol
                                 width: parent.width
                                 ToggleRow { first: true; label: "Notch mode"; checked: Config.notchMode; onToggled: v => Config.notchMode = v }
-                                SliderRow { visible: Config.notchMode; label: "Notch flare"; unit: "px"; from: 0; to: 24; value: Config.notchFlare; onMoved: Config.notchFlare = Math.round(v) }
-                                SliderRow { label: "Bar height"; unit: "px"; from: 24; to: 64; value: Config.barHeight; onMoved: Config.barHeight = Math.round(v) }
-                                SliderRow { label: "Collapsed width"; unit: "px"; from: 90; to: 400; value: Config.islandCollapsedWidth; onMoved: Config.islandCollapsedWidth = Math.round(v) }
-                                SliderRow { label: "Expanded height"; unit: "px"; from: 80; to: 200; value: Config.islandExpandedHeight; onMoved: Config.islandExpandedHeight = Math.round(v) }
-                                SliderRow { label: "Minimum expanded width"; unit: "px"; from: 360; to: 1200; value: Config.islandMinWidth; onMoved: Config.islandMinWidth = Math.round(v) }
-                                SliderRow { label: "Gap from screen edge"; unit: "px"; from: 0; to: 32; value: Config.islandGap; onMoved: Config.islandGap = Math.round(v) }
-                                SliderRow { label: "Inner padding"; unit: "px"; from: 0; to: 16; value: Config.islandPadding; onMoved: Config.islandPadding = Math.round(v) }
-                                SliderRow { label: "Corner radius"; unit: "px"; from: 0; to: 40; value: Config.islandRadius; onMoved: Config.islandRadius = Math.round(v) }
-                                SliderRow { label: "Corner radius (expanded)"; unit: "px"; from: 0; to: 48; value: Config.islandRadiusOpen; onMoved: Config.islandRadiusOpen = Math.round(v) }
+                                SliderRow { visible: Config.notchMode; label: "Notch flare"; unit: "px"; from: 0; to: 24; value: Config.notchFlare; onMoved: v => Config.notchFlare = Math.round(v) }
+                                SliderRow { label: "Bar height"; unit: "px"; from: 24; to: 64; value: Config.barHeight; onMoved: v => Config.barHeight = Math.round(v) }
+                                SliderRow { label: "Collapsed width"; unit: "px"; from: 90; to: 400; value: Config.islandCollapsedWidth; onMoved: v => Config.islandCollapsedWidth = Math.round(v) }
+                                SliderRow { label: "Expanded height"; unit: "px"; from: 80; to: 200; value: Config.islandExpandedHeight; onMoved: v => Config.islandExpandedHeight = Math.round(v) }
+                                SliderRow { label: "Minimum expanded width"; unit: "px"; from: 360; to: 1200; value: Config.islandMinWidth; onMoved: v => Config.islandMinWidth = Math.round(v) }
+                                SliderRow { label: "Gap from screen edge"; unit: "px"; from: 0; to: 32; value: Config.islandGap; onMoved: v => Config.islandGap = Math.round(v) }
+                                SliderRow { label: "Inner padding"; unit: "px"; from: 0; to: 16; value: Config.islandPadding; onMoved: v => Config.islandPadding = Math.round(v) }
+                                SliderRow { label: "Corner radius"; unit: "px"; from: 0; to: 40; value: Config.islandRadius; onMoved: v => Config.islandRadius = Math.round(v) }
+                                SliderRow { label: "Corner radius (expanded)"; unit: "px"; from: 0; to: 48; value: Config.islandRadiusOpen; onMoved: v => Config.islandRadiusOpen = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "GAME MODE" }
+
+                        SectionLabel { text: "Game Mode" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: gameCol.implicitHeight
                             Column {
                                 id: gameCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Bar height"; unit: "px"; from: 28; to: 72; value: Config.gameBarHeight; onMoved: Config.gameBarHeight = Math.round(v) }
-                                SliderRow { label: "Cluster gap"; unit: "px"; from: 40; to: 400; value: Config.gameClusterGap; onMoved: Config.gameClusterGap = Math.round(v) }
+                                SliderRow { first: true; label: "Bar height"; unit: "px"; from: 28; to: 72; value: Config.gameBarHeight; onMoved: v => Config.gameBarHeight = Math.round(v) }
+                                SliderRow { label: "Cluster gap"; unit: "px"; from: 40; to: 400; value: Config.gameClusterGap; onMoved: v => Config.gameClusterGap = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "PANEL WIDTHS" }
+
+                        SectionLabel { text: "Panel Widths" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: panelCol.implicitHeight
                             Column {
                                 id: panelCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Launcher"; unit: "px"; from: 380; to: 1000; value: Config.launcherWidth; onMoved: Config.launcherWidth = Math.round(v) }
-                                SliderRow { label: "Calendar"; unit: "px"; from: 260; to: 560; value: Config.calendarWidth; onMoved: Config.calendarWidth = Math.round(v) }
-                                SliderRow { label: "Wallpaper picker"; unit: "px"; from: 600; to: 1600; value: Config.wallpaperPickerWidth; onMoved: Config.wallpaperPickerWidth = Math.round(v) }
-                                SliderRow { label: "Notification"; unit: "px"; from: 320; to: 800; value: Config.notificationWidth; onMoved: Config.notificationWidth = Math.round(v) }
-                                SliderRow { label: "Volume / brightness OSD"; unit: "px"; from: 200; to: 520; value: Config.osdWidth; onMoved: Config.osdWidth = Math.round(v) }
+                                SliderRow { first: true; label: "Launcher"; unit: "px"; from: 380; to: 1000; value: Config.launcherWidth; onMoved: v => Config.launcherWidth = Math.round(v) }
+                                SliderRow { label: "Calendar"; unit: "px"; from: 260; to: 560; value: Config.calendarWidth; onMoved: v => Config.calendarWidth = Math.round(v) }
+                                SliderRow { label: "Wallpaper picker"; unit: "px"; from: 600; to: 1600; value: Config.wallpaperPickerWidth; onMoved: v => Config.wallpaperPickerWidth = Math.round(v) }
+                                SliderRow { label: "Notification"; unit: "px"; from: 320; to: 800; value: Config.notificationWidth; onMoved: v => Config.notificationWidth = Math.round(v) }
+                                SliderRow { label: "Volume / brightness OSD"; unit: "px"; from: 200; to: 520; value: Config.osdWidth; onMoved: v => Config.osdWidth = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "WINDOW MANAGER" }
+
+                        SectionLabel { text: "Window Manager" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: wmCol.implicitHeight
                             Column {
                                 id: wmCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Hyprland gaps_out"; unit: "px"; from: 0; to: 40; value: Config.hyprGapsOut; onMoved: Config.hyprGapsOut = Math.round(v) }
+                                SliderRow { first: true; label: "Hyprland gaps_out"; unit: "px"; from: 0; to: 40; value: Config.hyprGapsOut; onMoved: v => Config.hyprGapsOut = Math.round(v) }
                             }
                         }
                     }
@@ -515,20 +677,22 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "media"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: mediaCol.implicitHeight
                             Column {
                                 id: mediaCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Song name width"; unit: "px"; from: 60; to: 300; value: Config.mediaTitleWidth; onMoved: Config.mediaTitleWidth = Math.round(v) }
-                                SliderRow { label: "Album art size"; unit: "px"; from: 40; to: 140; value: Config.mediaArtSize; onMoved: Config.mediaArtSize = Math.round(v) }
+                                SliderRow { first: true; label: "Song name width"; unit: "px"; from: 60; to: 300; value: Config.mediaTitleWidth; onMoved: v => Config.mediaTitleWidth = Math.round(v) }
+                                SliderRow { label: "Album art size"; unit: "px"; from: 40; to: 140; value: Config.mediaArtSize; onMoved: v => Config.mediaArtSize = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "WHAT TO SHOW" }
+
+                        SectionLabel { text: "What to Show" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: mediaShowCol.implicitHeight
                             Column {
                                 id: mediaShowCol
@@ -545,9 +709,10 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "clock"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: clockCol.implicitHeight
                             Column {
                                 id: clockCol
@@ -557,28 +722,30 @@ FloatingWindow {
                                 ToggleRow { label: "Music bars beside the clock"; checked: Config.clockViz; onToggled: v => Config.clockViz = v }
                             }
                         }
-                        SectionLabel { text: "DATE DIAL" }
+
+                        SectionLabel { text: "Date Dial" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: knobCol.implicitHeight
                             Column {
                                 id: knobCol
                                 width: parent.width
                                 ToggleRow { first: true; label: "Show the date dial"; checked: Config.dateKnobShow; onToggled: v => Config.dateKnobShow = v }
-                                SliderRow { visible: Config.dateKnobShow; label: "Days on the dial"; from: 3; to: 15; value: Config.dateKnobDays; onMoved: Config.dateKnobDays = Math.max(3, Math.round(v) | 1) }
-                                SliderRow { visible: Config.dateKnobShow; label: "Angle between days"; unit: "°"; from: 8; to: 40; value: Config.dateKnobAngle; onMoved: Config.dateKnobAngle = Math.round(v) }
-                                SliderRow { visible: Config.dateKnobShow; label: "Dial radius"; unit: "px"; from: 40; to: 200; value: Config.dateKnobRadius; onMoved: Config.dateKnobRadius = Math.round(v) }
+                                SliderRow { visible: Config.dateKnobShow; label: "Days on the dial"; from: 3; to: 15; value: Config.dateKnobDays; onMoved: v => Config.dateKnobDays = Math.max(3, Math.round(v) | 1) }
+                                SliderRow { visible: Config.dateKnobShow; label: "Angle between days"; unit: "°"; from: 8; to: 40; value: Config.dateKnobAngle; onMoved: v => Config.dateKnobAngle = Math.round(v) }
+                                SliderRow { visible: Config.dateKnobShow; label: "Dial radius"; unit: "px"; from: 40; to: 200; value: Config.dateKnobRadius; onMoved: v => Config.dateKnobRadius = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "CALENDAR" }
+
+                        SectionLabel { text: "Calendar" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: calCol.implicitHeight
                             Column {
                                 id: calCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Week starts on"; from: 0; to: 6; value: Config.weekStartsOn; onMoved: Config.weekStartsOn = Math.round(v) }
-                                SliderRow { label: "Day cell height"; unit: "px"; from: 22; to: 48; value: Config.calendarCellHeight; onMoved: Config.calendarCellHeight = Math.round(v) }
+                                SliderRow { first: true; label: "Week starts on"; from: 0; to: 6; value: Config.weekStartsOn; onMoved: v => Config.weekStartsOn = Math.round(v) }
+                                SliderRow { label: "Day cell height"; unit: "px"; from: 22; to: 48; value: Config.calendarCellHeight; onMoved: v => Config.calendarCellHeight = Math.round(v) }
                                 ToggleRow { label: "Show neighbouring months"; checked: Config.calendarShowAdjacent; onToggled: v => Config.calendarShowAdjacent = v }
                             }
                         }
@@ -588,9 +755,10 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "appearance"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: appCol.implicitHeight
                             Column {
                                 id: appCol
@@ -599,72 +767,77 @@ FloatingWindow {
                                 LinkRow { label: "Wallpaper"; value: "Choose…"; onActivated: { GlobalState.settingsOpen = false; GlobalState.wallpaperPickerOpen = true; } }
                             }
                         }
-                        SectionLabel { text: "TYPE" }
+
+                        SectionLabel { text: "Typography" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: typeCol.implicitHeight
                             Column {
                                 id: typeCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Font size"; unit: "px"; from: 10; to: 22; value: Config.fontSize; onMoved: Config.fontSize = Math.round(v) }
+                                SliderRow { first: true; label: "Font size"; unit: "px"; from: 10; to: 22; value: Config.fontSize; onMoved: v => Config.fontSize = Math.round(v) }
                                 TextRow { label: "Body font"; value: Config.fontBody; onCommitted: t => Config.fontBody = t }
                                 TextRow { label: "Display font"; value: Config.fontDisplay; onCommitted: t => Config.fontDisplay = t }
                             }
                         }
-                        SectionLabel { text: "SHAPE & DEPTH" }
+
+                        SectionLabel { text: "Shape & Depth" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: shapeCol.implicitHeight
                             Column {
                                 id: shapeCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Spacing unit"; unit: "px"; from: 2; to: 6; value: Config.spacingUnit; onMoved: Config.spacingUnit = Math.round(v) }
-                                SliderRow { label: "Small radius"; unit: "px"; from: 0; to: 24; value: Config.radiusSmall; onMoved: Config.radiusSmall = Math.round(v) }
-                                SliderRow { label: "Medium radius"; unit: "px"; from: 0; to: 28; value: Config.radiusMedium; onMoved: Config.radiusMedium = Math.round(v) }
-                                SliderRow { label: "Large radius"; unit: "px"; from: 0; to: 32; value: Config.radiusLarge; onMoved: Config.radiusLarge = Math.round(v) }
+                                SliderRow { first: true; label: "Spacing unit"; unit: "px"; from: 2; to: 6; value: Config.spacingUnit; onMoved: v => Config.spacingUnit = Math.round(v) }
+                                SliderRow { label: "Small radius"; unit: "px"; from: 0; to: 24; value: Config.radiusSmall; onMoved: v => Config.radiusSmall = Math.round(v) }
+                                SliderRow { label: "Medium radius"; unit: "px"; from: 0; to: 28; value: Config.radiusMedium; onMoved: v => Config.radiusMedium = Math.round(v) }
+                                SliderRow { label: "Large radius"; unit: "px"; from: 0; to: 32; value: Config.radiusLarge; onMoved: v => Config.radiusLarge = Math.round(v) }
                                 ToggleRow { label: "Screen corners"; checked: Config.screenCorners; onToggled: v => Config.screenCorners = v }
-                                SliderRow { label: "Screen corner radius"; unit: "px"; from: 0; to: 40; value: Config.screenCornerRadius; onMoved: Config.screenCornerRadius = Math.round(v) }
-                                SliderRow { label: "Icon size"; unit: "px"; from: 12; to: 28; value: Config.iconSize; onMoved: Config.iconSize = Math.round(v) }
-                                SliderRow { label: "Icon stroke"; unit: "×10"; from: 10; to: 34; value: Config.iconStroke; onMoved: Config.iconStroke = Math.round(v) }
+                                SliderRow { label: "Screen corner radius"; unit: "px"; from: 0; to: 40; value: Config.screenCornerRadius; onMoved: v => Config.screenCornerRadius = Math.round(v) }
+                                SliderRow { label: "Icon size"; unit: "px"; from: 12; to: 28; value: Config.iconSize; onMoved: v => Config.iconSize = Math.round(v) }
+                                SliderRow { label: "Icon stroke"; unit: "×10"; from: 10; to: 34; value: Config.iconStroke; onMoved: v => Config.iconStroke = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "SURFACES & INK" }
+
+                        SectionLabel { text: "Surfaces & Ink" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: surfCol.implicitHeight
                             Column {
                                 id: surfCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Surface lift"; unit: "%"; from: 0; to: 20; value: Config.surfaceTint; onMoved: Config.surfaceTint = Math.round(v) }
-                                SliderRow { label: "Divider strength"; unit: "%"; from: 0; to: 40; value: Config.hairlineAlpha; onMoved: Config.hairlineAlpha = Math.round(v) }
-                                SliderRow { label: "Secondary text"; unit: "%"; from: 30; to: 90; value: Config.inkDimAlpha; onMoved: Config.inkDimAlpha = Math.round(v) }
-                                SliderRow { label: "Tertiary text"; unit: "%"; from: 10; to: 70; value: Config.inkFaintAlpha; onMoved: Config.inkFaintAlpha = Math.round(v) }
-                                SliderRow { label: "Hover fill"; unit: "%"; from: 0; to: 20; value: Config.fillLowAlpha; onMoved: Config.fillLowAlpha = Math.round(v) }
-                                SliderRow { label: "Selected fill"; unit: "%"; from: 0; to: 35; value: Config.fillHighAlpha; onMoved: Config.fillHighAlpha = Math.round(v) }
-                                SliderRow { label: "Modal dim"; unit: "%"; from: 0; to: 90; value: Config.scrimOpacity; onMoved: Config.scrimOpacity = Math.round(v) }
+                                SliderRow { first: true; label: "Surface lift"; unit: "%"; from: 0; to: 20; value: Config.surfaceTint; onMoved: v => Config.surfaceTint = Math.round(v) }
+                                SliderRow { label: "Divider strength"; unit: "%"; from: 0; to: 40; value: Config.hairlineAlpha; onMoved: v => Config.hairlineAlpha = Math.round(v) }
+                                SliderRow { label: "Secondary text"; unit: "%"; from: 30; to: 90; value: Config.inkDimAlpha; onMoved: v => Config.inkDimAlpha = Math.round(v) }
+                                SliderRow { label: "Tertiary text"; unit: "%"; from: 10; to: 70; value: Config.inkFaintAlpha; onMoved: v => Config.inkFaintAlpha = Math.round(v) }
+                                SliderRow { label: "Hover fill"; unit: "%"; from: 0; to: 20; value: Config.fillLowAlpha; onMoved: v => Config.fillLowAlpha = Math.round(v) }
+                                SliderRow { label: "Selected fill"; unit: "%"; from: 0; to: 35; value: Config.fillHighAlpha; onMoved: v => Config.fillHighAlpha = Math.round(v) }
+                                SliderRow { label: "Modal dim"; unit: "%"; from: 0; to: 90; value: Config.scrimOpacity; onMoved: v => Config.scrimOpacity = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "SHADOW" }
+
+                        SectionLabel { text: "Shadow" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: shadCol.implicitHeight
                             Column {
                                 id: shadCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Opacity"; unit: "%"; from: 0; to: 100; value: Config.shadowOpacity; onMoved: Config.shadowOpacity = Math.round(v) }
-                                SliderRow { label: "Blur"; unit: "%"; from: 0; to: 100; value: Config.shadowBlur; onMoved: Config.shadowBlur = Math.round(v) }
-                                SliderRow { label: "Vertical offset"; unit: "px"; from: 0; to: 32; value: Config.shadowOffsetY; onMoved: Config.shadowOffsetY = Math.round(v) }
-                                SliderRow { label: "Spread"; unit: "px"; from: 0; to: 160; value: Config.shadowSpread; onMoved: Config.shadowSpread = Math.round(v) }
+                                SliderRow { first: true; label: "Opacity"; unit: "%"; from: 0; to: 100; value: Config.shadowOpacity; onMoved: v => Config.shadowOpacity = Math.round(v) }
+                                SliderRow { label: "Blur"; unit: "%"; from: 0; to: 100; value: Config.shadowBlur; onMoved: v => Config.shadowBlur = Math.round(v) }
+                                SliderRow { label: "Vertical offset"; unit: "px"; from: 0; to: 32; value: Config.shadowOffsetY; onMoved: v => Config.shadowOffsetY = Math.round(v) }
+                                SliderRow { label: "Spread"; unit: "px"; from: 0; to: 160; value: Config.shadowSpread; onMoved: v => Config.shadowSpread = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "WALLPAPER" }
+
+                        SectionLabel { text: "Wallpaper" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: wpCol.implicitHeight
                             Column {
                                 id: wpCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Crossfade"; unit: "ms"; from: 0; to: 2000; value: Config.wallpaperFade; onMoved: Config.wallpaperFade = Math.round(v) }
+                                SliderRow { first: true; label: "Crossfade"; unit: "ms"; from: 0; to: 2000; value: Config.wallpaperFade; onMoved: v => Config.wallpaperFade = Math.round(v) }
                             }
                         }
                     }
@@ -673,18 +846,19 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "motion"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: motionCol.implicitHeight
                             Column {
                                 id: motionCol
                                 width: parent.width
                                 ToggleRow { first: true; label: "Reduce motion"; checked: Config.reducedMotion; onToggled: v => Config.reducedMotion = v }
-                                SliderRow { visible: !Config.reducedMotion; label: "Movement (size / position)"; unit: "ms"; from: 80; to: 800; value: Config.motionSpring; onMoved: Config.motionSpring = Math.round(v) }
-                                SliderRow { visible: !Config.reducedMotion; label: "Fades & colour"; unit: "ms"; from: 40; to: 600; value: Config.motionEffects; onMoved: Config.motionEffects = Math.round(v) }
-                                SliderRow { visible: !Config.reducedMotion; label: "Hover response"; unit: "ms"; from: 0; to: 400; value: Config.motionFast; onMoved: Config.motionFast = Math.round(v) }
-                                SliderRow { visible: !Config.reducedMotion; label: "Bounce"; unit: "%"; from: 0; to: 100; value: Config.motionBounce; onMoved: Config.motionBounce = Math.round(v) }
+                                SliderRow { visible: !Config.reducedMotion; label: "Movement (size / position)"; unit: "ms"; from: 80; to: 800; value: Config.motionSpring; onMoved: v => Config.motionSpring = Math.round(v) }
+                                SliderRow { visible: !Config.reducedMotion; label: "Fades & colour"; unit: "ms"; from: 40; to: 600; value: Config.motionEffects; onMoved: v => Config.motionEffects = Math.round(v) }
+                                SliderRow { visible: !Config.reducedMotion; label: "Hover response"; unit: "ms"; from: 0; to: 400; value: Config.motionFast; onMoved: v => Config.motionFast = Math.round(v) }
+                                SliderRow { visible: !Config.reducedMotion; label: "Bounce"; unit: "%"; from: 0; to: 100; value: Config.motionBounce; onMoved: v => Config.motionBounce = Math.round(v) }
                             }
                         }
                     }
@@ -693,16 +867,17 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "launcher"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: lchCol.implicitHeight
                             Column {
                                 id: lchCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Width"; unit: "px"; from: 380; to: 1000; value: Config.launcherWidth; onMoved: Config.launcherWidth = Math.round(v) }
-                                SliderRow { label: "Row height"; unit: "px"; from: 32; to: 72; value: Config.launcherRowHeight; onMoved: Config.launcherRowHeight = Math.round(v) }
-                                SliderRow { label: "Rows before scrolling"; from: 3; to: 15; value: Config.launcherMaxRows; onMoved: Config.launcherMaxRows = Math.round(v) }
+                                SliderRow { first: true; label: "Width"; unit: "px"; from: 380; to: 1000; value: Config.launcherWidth; onMoved: v => Config.launcherWidth = Math.round(v) }
+                                SliderRow { label: "Row height"; unit: "px"; from: 32; to: 72; value: Config.launcherRowHeight; onMoved: v => Config.launcherRowHeight = Math.round(v) }
+                                SliderRow { label: "Rows before scrolling"; from: 3; to: 15; value: Config.launcherMaxRows; onMoved: v => Config.launcherMaxRows = Math.round(v) }
                             }
                         }
                     }
@@ -711,29 +886,31 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "notif"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: notifCol.implicitHeight
                             Column {
                                 id: notifCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Popup timeout"; unit: "ms"; from: 500; to: 15000; value: Config.notifTimeout; onMoved: Config.notifTimeout = Math.round(v) }
-                                SliderRow { label: "Urgent timeout"; unit: "ms"; from: 1000; to: 60000; value: Config.notifTimeoutCritical; onMoved: Config.notifTimeoutCritical = Math.round(v) }
-                                SliderRow { label: "Width"; unit: "px"; from: 320; to: 800; value: Config.notificationWidth; onMoved: Config.notificationWidth = Math.round(v) }
+                                SliderRow { first: true; label: "Popup timeout"; unit: "ms"; from: 500; to: 15000; value: Config.notifTimeout; onMoved: v => Config.notifTimeout = Math.round(v) }
+                                SliderRow { label: "Urgent timeout"; unit: "ms"; from: 1000; to: 60000; value: Config.notifTimeoutCritical; onMoved: v => Config.notifTimeoutCritical = Math.round(v) }
+                                SliderRow { label: "Width"; unit: "px"; from: 320; to: 800; value: Config.notificationWidth; onMoved: v => Config.notificationWidth = Math.round(v) }
                                 ToggleRow { label: "Show body text"; checked: Config.notifShowBody; onToggled: v => Config.notifShowBody = v }
-                                SliderRow { label: "History height"; unit: "px"; from: 100; to: 600; value: Config.notifHistoryHeight; onMoved: Config.notifHistoryHeight = Math.round(v) }
+                                SliderRow { label: "History height"; unit: "px"; from: 100; to: 600; value: Config.notifHistoryHeight; onMoved: v => Config.notifHistoryHeight = Math.round(v) }
                             }
                         }
-                        SectionLabel { text: "VOLUME / BRIGHTNESS OSD" }
+
+                        SectionLabel { text: "Volume & Brightness OSD" }
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: osdCol.implicitHeight
                             Column {
                                 id: osdCol
                                 width: parent.width
-                                SliderRow { first: true; label: "On-screen time"; unit: "ms"; from: 400; to: 6000; value: Config.osdTimeout; onMoved: Config.osdTimeout = Math.round(v) }
-                                SliderRow { label: "Level bar thickness"; unit: "px"; from: 4; to: 16; value: Config.osdBarHeight; onMoved: Config.osdBarHeight = Math.round(v) }
+                                SliderRow { first: true; label: "On-screen time"; unit: "ms"; from: 400; to: 6000; value: Config.osdTimeout; onMoved: v => Config.osdTimeout = Math.round(v) }
+                                SliderRow { label: "Level bar thickness"; unit: "px"; from: 4; to: 16; value: Config.osdBarHeight; onMoved: v => Config.osdBarHeight = Math.round(v) }
                             }
                         }
                     }
@@ -742,18 +919,18 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "lock"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: lockCol.implicitHeight
                             Column {
                                 id: lockCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Blur"; unit: "px"; from: 0; to: 128; value: Config.lockBlur; onMoved: Config.lockBlur = Math.round(v) }
-                                SliderRow { label: "Dim"; unit: "%"; from: 0; to: 60; value: Config.lockDim; onMoved: Config.lockDim = Math.round(v) }
-                                SliderRow { label: "Snapshot quality"; unit: "%"; from: 40; to: 100; value: Config.lockShotQuality; onMoved: Config.lockShotQuality = Math.round(v) }
+                                SliderRow { first: true; label: "Dim"; unit: "%"; from: 0; to: 60; value: Config.lockDim; onMoved: v => Config.lockDim = Math.round(v) }
+                                SliderRow { label: "Snapshot quality"; unit: "%"; from: 40; to: 100; value: Config.lockShotQuality; onMoved: v => Config.lockShotQuality = Math.round(v) }
                                 ToggleRow { label: "Show password dots"; checked: Config.lockShowDots; onToggled: v => Config.lockShowDots = v }
-                                SliderRow { label: "Caret blink"; unit: "ms"; from: 200; to: 1200; value: Config.caretBlink; onMoved: Config.caretBlink = Math.round(v) }
+                                SliderRow { label: "Caret blink"; unit: "ms"; from: 200; to: 1200; value: Config.caretBlink; onMoved: v => Config.caretBlink = Math.round(v) }
                             }
                         }
                     }
@@ -762,60 +939,61 @@ FloatingWindow {
                     Column {
                         visible: win.cat.key === "system"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
+
                         Rectangle {
-                            width: parent.width; radius: Theme.rMd; color: Theme.surfacePanel
+                            width: parent.width; radius: 22; color: Theme.m3SurfaceContainerLow
                             implicitHeight: sysCol.implicitHeight
                             Column {
                                 id: sysCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Brightness step"; unit: "%"; from: 1; to: 25; value: Config.brightnessStep; onMoved: Config.brightnessStep = Math.round(v) }
-                                SliderRow { label: "Volume step"; unit: "%"; from: 1; to: 25; value: Config.volumeStep; onMoved: Config.volumeStep = Math.round(v) }
-                                SliderRow { label: "Backlight poll"; unit: "ms"; from: 500; to: 10000; value: Config.brightnessPoll; onMoved: Config.brightnessPoll = Math.round(v) }
-                                SliderRow { label: "Low battery at"; unit: "%"; from: 5; to: 50; value: Config.batteryLowThreshold; onMoved: Config.batteryLowThreshold = Math.round(v) }
-                                SliderRow { label: "Night Light warmth"; unit: "K"; from: 1500; to: 6500; value: Config.nightLightTemp; onMoved: Config.nightLightTemp = Math.round(v) }
+                                SliderRow { first: true; label: "Brightness step"; unit: "%"; from: 1; to: 25; value: Config.brightnessStep; onMoved: v => Config.brightnessStep = Math.round(v) }
+                                SliderRow { label: "Volume step"; unit: "%"; from: 1; to: 25; value: Config.volumeStep; onMoved: v => Config.volumeStep = Math.round(v) }
+                                SliderRow { label: "Backlight poll"; unit: "ms"; from: 500; to: 10000; value: Config.brightnessPoll; onMoved: v => Config.brightnessPoll = Math.round(v) }
+                                SliderRow { label: "Low battery at"; unit: "%"; from: 5; to: 50; value: Config.batteryLowThreshold; onMoved: v => Config.batteryLowThreshold = Math.round(v) }
+                                SliderRow { label: "Night Light warmth"; unit: "K"; from: 1500; to: 6500; value: Config.nightLightTemp; onMoved: v => Config.nightLightTemp = Math.round(v) }
                             }
                         }
                     }
 
-                    // ── CONTROL CENTER ──
+                    // ── QUICK SETTINGS ──
                     Column {
                         visible: win.cat.key === "cc"
                         width: parent.width
-                        spacing: Theme.s3
+                        spacing: 12
 
                         Rectangle {
                             width: parent.width
-                            radius: Theme.rMd
-                            color: Theme.surfacePanel
+                            radius: 22
+                            color: Theme.m3SurfaceContainerLow
                             implicitHeight: ccColsCol.implicitHeight
                             Column {
                                 id: ccColsCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Grid columns"; from: 2; to: 6; value: Config.ccColumns; onMoved: Config.ccColumns = Math.round(v) }
+                                SliderRow { first: true; label: "Grid columns"; from: 2; to: 4; value: Config.ccColumns; onMoved: v => Config.ccColumns = Math.round(v) }
                             }
                         }
 
-                        SectionLabel { text: "SIZING" }
+                        SectionLabel { text: "Sizing" }
                         Rectangle {
                             width: parent.width
-                            radius: Theme.rMd
-                            color: Theme.surfacePanel
+                            radius: 22
+                            color: Theme.m3SurfaceContainerLow
                             implicitHeight: ccSizeCol.implicitHeight
                             Column {
                                 id: ccSizeCol
                                 width: parent.width
-                                SliderRow { first: true; label: "Tile height"; unit: "px"; from: 44; to: 110; value: Config.ccTileHeight; onMoved: Config.ccTileHeight = Math.round(v) }
-                                SliderRow { label: "List row height"; unit: "px"; from: 28; to: 64; value: Config.ccRowHeight; onMoved: Config.ccRowHeight = Math.round(v) }
-                                SliderRow { label: "Media card height"; unit: "px"; from: 100; to: 240; value: Config.ccMediaHeight; onMoved: Config.ccMediaHeight = Math.round(v) }
+                                SliderRow { first: true; label: "Tile height"; unit: "px"; from: 48; to: 96; value: Config.ccTileHeight; onMoved: v => Config.ccTileHeight = Math.round(v) }
+                                SliderRow { label: "List row height"; unit: "px"; from: 28; to: 64; value: Config.ccRowHeight; onMoved: v => Config.ccRowHeight = Math.round(v) }
+                                SliderRow { label: "Media card height"; unit: "px"; from: 100; to: 220; value: Config.ccMediaHeight; onMoved: v => Config.ccMediaHeight = Math.round(v) }
                             }
                         }
 
-                        SectionLabel { text: "SECTIONS" }
+                        SectionLabel { text: "Sections" }
                         Rectangle {
                             width: parent.width
-                            radius: Theme.rMd
-                            color: Theme.surfacePanel
+                            radius: 22
+                            color: Theme.m3SurfaceContainerLow
                             implicitHeight: ccSecCol.implicitHeight
                             Column {
                                 id: ccSecCol
@@ -826,11 +1004,11 @@ FloatingWindow {
                             }
                         }
 
-                        SectionLabel { text: "TILES" }
+                        SectionLabel { text: "Tiles" }
                         Rectangle {
                             width: parent.width
-                            radius: Theme.rMd
-                            color: Theme.surfacePanel
+                            radius: 22
+                            color: Theme.m3SurfaceContainerLow
                             implicitHeight: tilesCol.implicitHeight
                             Column {
                                 id: tilesCol
@@ -841,51 +1019,109 @@ FloatingWindow {
                                         required property var modelData
                                         required property int index
                                         width: tilesCol.width
-                                        implicitHeight: 46
+                                        implicitHeight: 52
+
                                         Rectangle {
                                             visible: index > 0
-                                            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4 }
-                                            height: 1; color: Theme.hairline
+                                            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
+                                            height: 1
+                                            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
                                         }
+
                                         Row {
                                             id: mvRow
-                                            anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter }
-                                            spacing: Theme.s1
+                                            anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                                            spacing: 6
+
                                             Rectangle {
-                                                width: 26; height: 26; radius: Theme.rSm
+                                                width: 28
+                                                height: 28
+                                                radius: upMa.pressed ? 8 : 14
                                                 enabled: index > 0
-                                                opacity: enabled ? 1 : 0.35
-                                                color: upMa.containsMouse ? Theme.fillHigh : Theme.fillLow
-                                                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                                                Icon { anchors.centerIn: parent; name: "back"; rotation: 90; size: 12; color: Theme.inkPrimary }
-                                                MouseArea { id: upMa; anchors.fill: parent; enabled: parent.enabled; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Config.ccMove(modelData.key, -1) }
+                                                opacity: enabled ? 1.0 : 0.35
+                                                color: upMa.containsMouse ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh
+                                                Behavior on radius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "keyboard_arrow_up"
+                                                    color: Theme.m3OnSurfaceVariant
+                                                    font.family: Theme.m3FontIcon
+                                                    font.pixelSize: 18
+                                                    font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                                }
+                                                MouseArea {
+                                                    id: upMa
+                                                    anchors.fill: parent
+                                                    enabled: parent.enabled
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: Config.ccMove(modelData.key, -1)
+                                                }
                                             }
+
                                             Rectangle {
-                                                width: 26; height: 26; radius: Theme.rSm
+                                                width: 28
+                                                height: 28
+                                                radius: dnMa.pressed ? 8 : 14
                                                 enabled: index < Config.ccLayout.length - 1
-                                                opacity: enabled ? 1 : 0.35
-                                                color: dnMa.containsMouse ? Theme.fillHigh : Theme.fillLow
-                                                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                                                Icon { anchors.centerIn: parent; name: "back"; rotation: -90; size: 12; color: Theme.inkPrimary }
-                                                MouseArea { id: dnMa; anchors.fill: parent; enabled: parent.enabled; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Config.ccMove(modelData.key, 1) }
+                                                opacity: enabled ? 1.0 : 0.35
+                                                color: dnMa.containsMouse ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh
+                                                Behavior on radius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "keyboard_arrow_down"
+                                                    color: Theme.m3OnSurfaceVariant
+                                                    font.family: Theme.m3FontIcon
+                                                    font.pixelSize: 18
+                                                    font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                                }
+                                                MouseArea {
+                                                    id: dnMa
+                                                    anchors.fill: parent
+                                                    enabled: parent.enabled
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: Config.ccMove(modelData.key, 1)
+                                                }
                                             }
                                         }
-                                        StyledText {
-                                            anchors { left: mvRow.right; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter }
-                                            variant: "label"
+
+                                        Text {
+                                            anchors { left: mvRow.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
                                             text: modelData.label
-                                            color: modelData.enabled ? Theme.inkPrimary : Theme.inkFaint
+                                            color: modelData.enabled ? Theme.m3OnSurface : Theme.alpha(Theme.m3OnSurfaceVariant, 0.5)
+                                            font.family: Theme.m3FontSans
+                                            font.pixelSize: 13
+                                            font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
                                         }
+
                                         Row {
-                                            anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-                                            spacing: Theme.s3
+                                            anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                                            spacing: 14
+
                                             Row {
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                spacing: Theme.s2
-                                                StyledText { anchors.verticalCenter: parent.verticalCenter; variant: "caption"; text: "Large"; color: Theme.inkDim }
-                                                Toggle { anchors.verticalCenter: parent.verticalCenter; checked: modelData.span === 2; onToggled: v => Config.ccSetSpan(modelData.key, v ? 2 : 1) }
+                                                spacing: 8
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: "Wide"
+                                                    color: Theme.m3OnSurfaceVariant
+                                                    font.family: Theme.m3FontSans
+                                                    font.pixelSize: 11
+                                                    font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                                                }
+                                                Toggle {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    checked: modelData.span === 2
+                                                    onToggled: v => Config.ccSetSpan(modelData.key, v ? 2 : 1)
+                                                }
                                             }
-                                            Toggle { anchors.verticalCenter: parent.verticalCenter; checked: modelData.enabled; onToggled: v => Config.ccSetEnabled(modelData.key, v) }
+
+                                            Toggle {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                checked: modelData.enabled
+                                                onToggled: v => Config.ccSetEnabled(modelData.key, v)
+                                            }
                                         }
                                     }
                                 }
@@ -895,18 +1131,14 @@ FloatingWindow {
                 }
             }
 
-            // ── scrollbar ──
-            // Hand-rolled to match the shell (no QtQuick.Controls anywhere else here) and
-            // because the Flickable is interactive:false, so nothing else would draw one.
-            // Thumb height tracks the visible fraction; dragging it (or clicking the track)
-            // drives contentY directly.
+            // ── M3X Scrollbar ──
             Item {
                 id: sbar
-                anchors { right: flick.right; rightMargin: 3; top: flick.top; topMargin: 4; bottom: flick.bottom; bottomMargin: 4 }
+                anchors { right: flick.right; rightMargin: 4; top: flick.top; topMargin: 4; bottom: flick.bottom; bottomMargin: 4 }
                 width: 12
                 visible: flick.contentHeight > flick.height + 1
                 opacity: visible ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects) } }
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
                 readonly property real maxY: Math.max(0, flick.contentHeight - flick.height)
                 readonly property real thumbH: Math.max(36, height * Math.min(1, flick.height / Math.max(1, flick.contentHeight)))
@@ -925,11 +1157,11 @@ FloatingWindow {
                     height: sbar.thumbH
                     radius: width / 2
                     y: sbar.maxY <= 0 ? 0 : (flick.contentY / sbar.maxY) * sbar.travel
-                    color: sbMa.pressed ? Theme.inkDim
-                         : sbMa.containsMouse ? Theme.alpha(Theme.foreground, 0.3)
-                         : Theme.fillHigh
-                    Behavior on width { NumberAnimation { duration: Theme.dur(Theme.dFast); easing.type: Theme.easeOut } }
-                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
+                    color: sbMa.pressed
+                        ? Theme.m3PrimaryTone
+                        : (sbMa.containsMouse ? Theme.m3Outline : Theme.alpha(Theme.m3OutlineVariant, 0.75))
+                    Behavior on width { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                 }
 
                 MouseArea {
@@ -937,8 +1169,7 @@ FloatingWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     property real grabDy: 0
-                    onPressed: (m) => {
-                        // grabbed the thumb → keep the offset; clicked the track → jump, centred
+                    onPressed: m => {
                         if (m.y >= sbThumb.y && m.y <= sbThumb.y + sbThumb.height) {
                             grabDy = m.y - sbThumb.y;
                         } else {
@@ -946,10 +1177,9 @@ FloatingWindow {
                             sbar.scrollTo(m.y - grabDy);
                         }
                     }
-                    onPositionChanged: (m) => { if (pressed) sbar.scrollTo(m.y - grabDy); }
+                    onPositionChanged: m => { if (pressed) sbar.scrollTo(m.y - grabDy); }
                 }
             }
-
         }
     }
 }

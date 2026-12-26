@@ -306,7 +306,7 @@ Singleton {
             property int nightLightTemp: 3000
             property int wallpaperFade: 450
             // control center
-            property int ccColumns: 4
+            property int ccColumns: 2
             property bool ccSliders: true
             property bool ccMedia: true
             property bool ccNotifications: true

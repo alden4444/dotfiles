@@ -4,12 +4,9 @@ import Quickshell
 import "../../theme"
 import "../../config"
 import "../../services"
-import "../../components"
 
-// Wallpaper picker that lives INSIDE the bar island (the island morphs into it, see
-// Bar.qml). Content-forward: a thumbnail grid where the thumbnails are the UI and the
-// chrome gets out of the way. Current = accent ring, hover = a flat hairline ring (no
-// lift). Click and it applies right away (Config.wallpaper → persisted → background crossfade).
+// Material 3 Expressive Wallpaper Picker (hosted inside Bar.qml's morphHost).
+// Morphing corner radii on active/pressed thumbnails + m3PrimaryTone check badge.
 Item {
     id: root
 
@@ -37,35 +34,81 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        spacing: Theme.s3
+        spacing: 12
 
-        // header
+        // Header Row
         Item {
             width: parent.width
-            height: 28
-            StyledText {
+            height: 36
+
+            Row {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                variant: "header"
-                text: "Wallpaper"
-                color: Theme.inkPrimary
+                spacing: 10
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Wallpaper"
+                    color: Theme.m3OnSurface
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 16
+                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                }
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 24
+                    width: thmLbl.implicitWidth + 16
+                    radius: 12
+                    color: Theme.m3SecondaryContainer
+
+                    Text {
+                        id: thmLbl
+                        anchors.centerIn: parent
+                        text: Config.theme
+                        color: Theme.m3OnSecondaryContainer
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 11
+                        font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                    }
+                }
             }
-            StyledText {
+
+            Rectangle {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                variant: "caption"
-                text: Config.theme
-                color: Theme.inkDim
+                width: 34
+                height: 34
+                radius: closeMa.pressed ? 10 : 17
+                color: Theme.m3SurfaceContainerHigh
+
+                Behavior on radius {
+                    NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "close"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.m3FontIcon
+                    font.pixelSize: 18
+                    font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                }
+
+                MouseArea {
+                    id: closeMa
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.close()
+                }
             }
         }
 
         GridView {
             id: gridv
             width: parent.width
-            height: Math.min(contentHeight, 348)
+            height: Math.min(contentHeight, 356)
             clip: true
-            // keep the thumbnails about this wide and let columns flow to fill the panel,
-            // instead of stretching a fixed 3 columns (a wider panel = more thumbs, not bigger ones)
             readonly property int targetCell: 186
             readonly property int cols: Math.max(1, Math.round(width / targetCell))
             cellWidth: Math.floor(width / cols)
@@ -80,10 +123,16 @@ Item {
                 width: gridv.cellWidth
                 height: gridv.cellHeight
                 readonly property bool current: filePath === Config.wallpaper
+                readonly property real cardRadius: cellMa.pressed ? 10 : (current ? 22 : 14)
 
                 Item {
                     anchors.fill: parent
-                    anchors.margins: Theme.s1
+                    anchors.margins: 5
+                    scale: cellMa.pressed ? 0.97 : 1.0
+
+                    Behavior on scale {
+                        NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
+                    }
 
                     Image {
                         id: thumb
@@ -100,9 +149,12 @@ Item {
                     Rectangle {
                         id: thumbMask
                         anchors.fill: parent
-                        radius: Theme.rMd
+                        radius: cell.cardRadius
                         visible: false
                         layer.enabled: true
+                        Behavior on radius {
+                            NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
+                        }
                     }
                     MultiEffect {
                         anchors.fill: parent
@@ -112,15 +164,38 @@ Item {
                         maskThresholdMin: 0.5
                         maskSpreadAtMin: 1.0
                     }
-                    // selection / hover ring, drawn on top and rounded to match the thumb
+
                     Rectangle {
                         anchors.fill: parent
-                        radius: Theme.rMd
+                        radius: thumbMask.radius
                         color: "transparent"
-                        border.color: cell.current ? Theme.accent : (cellMa.containsMouse ? Theme.hairline : "transparent")
+                        border.color: cell.current
+                            ? Theme.m3PrimaryTone
+                            : (cellMa.containsMouse ? Theme.m3Outline : Theme.alpha(Theme.m3OutlineVariant, 0.35))
                         border.width: cell.current ? 2 : 1
-                        Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
+                        Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                     }
+
+                    Rectangle {
+                        visible: cell.current
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 8
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: Theme.m3PrimaryTone
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "check"
+                            color: Theme.m3OnPrimaryTone
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 15
+                            font.variableAxes: ({ "FILL": 1, "wght": 700, "GRAD": 0, "opsz": 20 })
+                        }
+                    }
+
                     MouseArea {
                         id: cellMa
                         anchors.fill: parent

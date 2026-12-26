@@ -1,8 +1,8 @@
 import QtQuick
 import "../theme"
 
-// Theme-aware surface primitive: a card / container background.
+// Material 3 Expressive tonal surface card primitive.
 Rectangle {
-    color: Theme.surface
-    radius: Theme.radius
+    color: Theme.m3SurfaceContainer
+    radius: Theme.m3CornerLarge
 }

@@ -1,53 +1,71 @@
 import QtQuick
 import "../theme"
 
-// Selectable/hoverable row. Glass tint on hover, stronger once selected, plus an
-// accent marker on the leading edge of the selected one. Content goes in as children
-// (inset by s3). Fires clicked()/entered().
+// Official Material 3 Expressive Selectable / Connected List Row.
+// Supports both standalone rows and connected M3X groups (20px outer / 4px inner -> full stadium pill when selected).
 Rectangle {
     id: root
 
     property bool selected: false
+    property bool connectedGroup: false
+    property bool isFirst: false
+    property bool isLast: false
     readonly property bool hovered: ma.containsMouse
+    readonly property bool pressed: ma.pressed
     signal clicked()
     signal entered()
 
     default property alias content: holder.data
 
-    // Idle fill. Transparent by default (glass over the surface). Set it to an opaque
-    // surface colour where rows gotta OCCLUDE each other, like an animated/filtered list,
-    // so a reflowing row covers a fading one instead of the two texts smearing together.
     property color baseColor: "transparent"
 
-    implicitHeight: Theme.s6 + Theme.s1
-    radius: Theme.rSm
-    color: baseColor
+    readonly property real outerRad: 20
+    readonly property real innerRad: 4
+    readonly property real pillRad: height / 2
+    readonly property real topRad: pressed ? 12
+        : (selected ? pillRad : (connectedGroup ? (isFirst ? outerRad : innerRad) : 14))
+    readonly property real botRad: pressed ? 12
+        : (selected ? pillRad : (connectedGroup ? (isLast ? outerRad : innerRad) : 14))
 
-    // selected/hover tint, layered OVER the (maybe opaque) base so the row still occludes
-    // its neighbours during reflow animations even when it's selected.
-    Rectangle {
-        anchors.fill: parent
-        radius: parent.radius
-        color: root.selected ? Theme.glassHigh : root.hovered ? Theme.glassLow : "transparent"
-        Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
+    implicitHeight: 48
+    color: baseColor
+    topLeftRadius: topRad
+    topRightRadius: topRad
+    bottomLeftRadius: botRad
+    bottomRightRadius: botRad
+
+    Behavior on topLeftRadius {
+        NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
+    }
+    Behavior on topRightRadius {
+        NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
+    }
+    Behavior on bottomLeftRadius {
+        NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
+    }
+    Behavior on bottomRightRadius {
+        NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }
     }
 
     Rectangle {
-        width: 3
-        height: parent.height * 0.5
-        radius: 2
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.left: parent.left
-        anchors.leftMargin: 2
-        color: Theme.accent
-        visible: root.selected
+        anchors.fill: parent
+        topLeftRadius: parent.topLeftRadius
+        topRightRadius: parent.topRightRadius
+        bottomLeftRadius: parent.bottomLeftRadius
+        bottomRightRadius: parent.bottomRightRadius
+        color: root.selected
+            ? Theme.m3SecondaryContainer
+            : (root.hovered
+                ? Theme.m3SurfaceContainerHigh
+                : (root.connectedGroup ? Theme.m3SurfaceContainerLow : "transparent"))
+        Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
     }
 
     Item {
         id: holder
         anchors.fill: parent
-        anchors.leftMargin: Theme.s3
-        anchors.rightMargin: Theme.s3
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
     }
 
     MouseArea {

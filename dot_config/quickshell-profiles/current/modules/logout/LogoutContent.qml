@@ -3,14 +3,9 @@ import Quickshell
 import Quickshell.Hyprland
 import "../../theme"
 import "../../config"
-import "../../components"
 
-// Power menu that lives INSIDE the bar island (the island morphs into it, see Bar.qml).
-// A row of action tiles, keyboard-navigable (←/→, Enter, Esc). The destructive ones
-// (logout/reboot/poweroff) arm on first activation and need a second hit to confirm, so
-// one stray Enter can't nuke your session. Logout exits Hyprland; lock goes to LockState
-// via GlobalState; suspend/reboot/poweroff shell out to systemctl. The accent marks the
-// selected action; red marks one that's armed and waiting on you to confirm.
+// Material 3 Expressive Power Menu (hosted inside Bar.qml's morphHost).
+// Connected group geometry (22px outer caps / 6px inner faces -> 28px active pill -> 16px two-step danger confirm).
 Item {
     id: root
 
@@ -19,11 +14,11 @@ Item {
     clip: true
 
     readonly property var actions: [
-        { id: "lock",     label: "Lock",      icon: "lock",    confirm: false },
-        { id: "suspend",  label: "Suspend",   icon: "night",   confirm: false },
-        { id: "logout",   label: "Log Out",   icon: "logout",  confirm: true  },
-        { id: "reboot",   label: "Reboot",    icon: "restart", confirm: true  },
-        { id: "poweroff", label: "Power Off", icon: "power",   confirm: true  }
+        { id: "lock",     label: "Lock",      glyph: "lock",                confirm: false },
+        { id: "suspend",  label: "Suspend",   glyph: "bedtime",             confirm: false },
+        { id: "logout",   label: "Log Out",   glyph: "logout",              confirm: true  },
+        { id: "reboot",   label: "Reboot",    glyph: "restart_alt",         confirm: true  },
+        { id: "poweroff", label: "Power Off", glyph: "power_settings_new",  confirm: true  }
     ]
     property int index: 0
     property string armed: ""
@@ -42,7 +37,7 @@ Item {
     function activate(i) {
         const a = actions[i];
         if (!a) return;
-        if (a.confirm && armed !== a.id) { armed = a.id; return; }   // arm it, then bail and wait for the 2nd hit
+        if (a.confirm && armed !== a.id) { armed = a.id; return; }
         execute(a.id);
         close();
     }
@@ -59,7 +54,10 @@ Item {
         id: keyCatcher
         anchors.fill: parent
         focus: root.active
-        Keys.onEscapePressed: root.close()
+        Keys.onEscapePressed: {
+            if (root.armed !== "") root.armed = "";
+            else root.close();
+        }
         Keys.onLeftPressed: root.index = Math.max(0, root.index - 1)
         Keys.onRightPressed: root.index = Math.min(root.actions.length - 1, root.index + 1)
         Keys.onReturnPressed: root.activate(root.index)
@@ -69,8 +67,8 @@ Item {
     Row {
         id: rowItem
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Theme.s2
-        height: 88
+        spacing: 4
+        height: 92
 
         Repeater {
             model: root.actions
@@ -81,36 +79,74 @@ Item {
 
                 readonly property bool sel: index === root.index
                 readonly property bool isArmed: root.armed === modelData.id
+                readonly property bool isFirst: index === 0
+                readonly property bool isLast: index === root.actions.length - 1
 
-                width: Math.floor((root.width - Theme.s2 * (root.actions.length - 1)) / root.actions.length)
-                height: 88
-                radius: Theme.rXl
-                color: sel ? Theme.accent : Theme.surfaceOverlay
-                border.color: isArmed ? Theme.bad : "transparent"
+                readonly property real leftRad: tileMa.pressed ? 12
+                    : (isArmed ? 16 : (sel ? 28 : (isFirst ? 22 : 6)))
+                readonly property real rightRad: tileMa.pressed ? 12
+                    : (isArmed ? 16 : (sel ? 28 : (isLast ? 22 : 6)))
+
+                width: Math.floor((root.width - rowItem.spacing * (root.actions.length - 1)) / root.actions.length)
+                height: 92
+                scale: tileMa.pressed ? 0.96 : 1.0
+                topLeftRadius: leftRad
+                bottomLeftRadius: leftRad
+                topRightRadius: rightRad
+                bottomRightRadius: rightRad
+
+                color: isArmed
+                    ? Theme.m3ErrorContainer
+                    : (sel ? Theme.m3PrimaryTone : Theme.m3SurfaceContainer)
+                border.color: isArmed ? Theme.m3Error : "transparent"
                 border.width: isArmed ? 2 : 0
-                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
+
+                Behavior on topLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                Behavior on topRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                Behavior on bottomRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+                Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
                 Column {
                     anchors.centerIn: parent
-                    spacing: Theme.s1
-                    Icon {
+                    spacing: 6
+
+                    Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        name: tile.modelData.icon
-                        size: 24
-                        color: tile.sel ? Theme.onAccent : Theme.inkPrimary
+                        text: tile.modelData.glyph
+                        color: tile.isArmed
+                            ? Theme.m3OnErrorContainer
+                            : (tile.sel ? Theme.m3OnPrimaryTone : Theme.m3OnSurfaceVariant)
+                        font.family: Theme.m3FontIcon
+                        font.pixelSize: 24
+                        font.variableAxes: ({
+                            "FILL": (tile.sel || tile.isArmed) ? 1 : 0,
+                            "wght": (tile.sel || tile.isArmed) ? 600 : 400,
+                            "GRAD": 0,
+                            "opsz": 24
+                        })
                     }
-                    StyledText {
+
+                    Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        variant: "caption"
-                        font.weight: Theme.wMedium
                         text: tile.isArmed ? "Confirm?" : tile.modelData.label
-                        color: tile.isArmed && !tile.sel ? Theme.bad
-                             : tile.sel ? Theme.onAccent : Theme.inkPrimary
+                        color: tile.isArmed
+                            ? Theme.m3OnErrorContainer
+                            : (tile.sel ? Theme.m3OnPrimaryTone : Theme.m3OnSurface)
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 12
+                        font.variableAxes: ({
+                            "wght": (tile.sel || tile.isArmed) ? 600 : 500,
+                            "GRAD": Theme.m3OpticalGrad,
+                            "ROND": 100
+                        })
                     }
                 }
 
                 MouseArea {
+                    id: tileMa
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor

@@ -123,7 +123,7 @@ PanelWindow {
     // geometry animated underneath — that was the chop. Now there's ONE shape that morphs,
     // driven by these. Everything positional reads them too, so the whole switch runs off a
     // single clock and nothing steps.
-    property real notchT: notchMode ? 1 : 0        // 0 = island, 1 = notch
+    property real notchT: (notchMode && !morphWanted) ? 1 : 0        // 0 = floating rounded sheet/island, 1 = flush notch
     Behavior on notchT { enabled: bar.morphAnim; NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
     // Entering Game Mode is INSTANT: it's the "give me frames" switch, so the bar just appears
     // (Theme.dur() is already 0 by then anyway) and this latch drops the morph Behaviors so
@@ -308,12 +308,12 @@ PanelWindow {
                 autoPaddingEnabled: true
             }
             ShapePath {
-                fillColor: bar.ccWanted ? Theme.m3SurfaceContainer : "#000000"
+                readonly property bool m3ActiveSurface: bar.morphWanted || bar.osdWanted || bar.notifWanted
+                fillColor: m3ActiveSurface ? Theme.m3SurfaceContainerLowest : "#000000"
                 Behavior on fillColor { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
-                // hairline on the floating island only: flush against the screen edge it'd
-                // read as a 1px strip holding the bar off the top. Fades out as it goes flush.
-                strokeColor: bar.ccWanted ? Theme.alpha(Theme.m3OutlineVariant, 0.36) : Theme.hairline
-                strokeWidth: bar.ccWanted ? 1 : (1 - bar.flushT)
+                // hairline on floating M3X surfaces; fades out only when flush at rest.
+                strokeColor: m3ActiveSurface ? Theme.alpha(Theme.m3OutlineVariant, 0.42) : Theme.hairline
+                strokeWidth: m3ActiveSurface ? 1 : (1 - bar.flushT)
                 PathSvg {
                     path: bar.notchPath(notch.width, notch.height + notchFill.over,
                                         bar.notchTopR, bar.notchBR, bar.notchFlareEff)
@@ -897,7 +897,9 @@ PanelWindow {
             topRightRadius: 0
             bottomLeftRadius: Theme.rIslandOpen
             bottomRightRadius: Theme.rIslandOpen
-            color: Theme.base   // island body: solid black, like the notch fill
+            color: Theme.m3SurfaceContainerLowest
+            border.width: 1
+            border.color: Theme.alpha(Theme.m3OutlineVariant, 0.42)
             antialiasing: true
             visible: transientHost.overflow
             opacity: transientHost.shown ? 1 : 0
@@ -972,9 +974,9 @@ PanelWindow {
             id: morphFill
             anchors.fill: parent
             radius: Theme.rIslandOpen
-            color: bar.ccWanted ? Theme.m3SurfaceContainer : Theme.base
+            color: Theme.m3SurfaceContainerLowest
             border.width: 1
-            border.color: bar.ccWanted ? Theme.alpha(Theme.m3OutlineVariant, 0.36) : Theme.hairline
+            border.color: Theme.alpha(Theme.m3OutlineVariant, 0.42)
             antialiasing: true
             visible: bar.barForm
             opacity: bar.morphWanted ? 1 : 0

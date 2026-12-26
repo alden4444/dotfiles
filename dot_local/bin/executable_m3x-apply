@@ -322,7 +322,7 @@ def main() -> int:
 
     is_mono, seed_argb, auto_mode = inspect_wallpaper(wp)
     mode = auto_mode if args.mode == "auto" else (args.mode or resolve_default_mode())
-    scheme = ("scheme-monochrome" if is_mono else "scheme-tonal-spot") if args.scheme == "auto" else args.scheme
+    scheme = ("scheme-neutral" if is_mono else "scheme-tonal-spot") if args.scheme == "auto" else args.scheme
     portal_accent = gnome_portal_accent(seed_argb, is_mono)
 
     spec = json.loads(M3X_SPEC.read_text(encoding="utf-8"))

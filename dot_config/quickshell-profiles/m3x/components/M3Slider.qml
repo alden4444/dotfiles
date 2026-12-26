@@ -2,16 +2,17 @@ import QtQuick
 import "../theme"
 
 // Official Material 3 Expressive Split-Track Slider (Compose M3 1.4/1.5)
-// - 20px split active/inactive tracks with 10px outer caps & 4px inner faces around a 6px handle gap
-// - Vertical pill handle narrows & elongates (4x28 -> 2.5x34) when dragged
-// - Trailing 4px stop dot on inactive track + spring-animated value bubble while dragging
-Row {
+// - Pixel-aligned left and right track bounds across stacked rows (`reserveTrailingSlot`)
+// - Clean 6px gap on each side of the 4x32 vertical stop-bar handle (`gapHalf = barW / 2 + 6`)
+// - 12px outer stadium caps & 4px inner faces + trailing 4px end-stop dot
+Item {
     id: root
 
     property string icon: ""
     property bool iconActive: true
     property string trailingIcon: ""
     property bool trailingActive: false
+    property bool reserveTrailingSlot: false
     property real value: 0.5
     property string readout: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`
     signal moved(real ratio)
@@ -19,17 +20,19 @@ Row {
     signal trailingClicked()
 
     width: parent ? parent.width : 336
-    height: 36
-    spacing: M3Theme.s3
+    height: 40
+    implicitHeight: 40
 
     readonly property real clamped: Math.max(0, Math.min(1, value))
     readonly property bool dragging: dragArea.pressed
     readonly property bool hovered: trackHover.hovered
+    readonly property bool hasTrailingSlot: trailingIcon !== "" || reserveTrailingSlot
 
-    // Leading tonal icon button (e.g. Mute toggle or Brightness icon)
+    // 1. Leading tonal icon button (36x36)
     M3IconButton {
         id: leadBtn
         visible: root.icon !== ""
+        anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         size: 36
         iconSize: 19
@@ -39,14 +42,51 @@ Row {
         onClicked: root.iconClicked()
     }
 
-    // Split Track + Vertical Pill Handle
+    // 2. Trailing slot (36x36 button or blank spacer so stacked sliders align 1:1)
+    Item {
+        id: trailSlot
+        visible: root.hasTrailingSlot
+        width: visible ? 36 : 0
+        height: 36
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+
+        M3IconButton {
+            visible: root.trailingIcon !== ""
+            anchors.centerIn: parent
+            size: 36
+            iconSize: 18
+            icon: root.trailingIcon
+            variant: "tonal"
+            active: root.trailingActive
+            onClicked: root.trailingClicked()
+        }
+    }
+
+    // 3. Fixed-width tabular percentage column (40px)
+    M3Text {
+        id: readoutLbl
+        width: 40
+        anchors.right: trailSlot.visible ? trailSlot.left : parent.right
+        anchors.rightMargin: trailSlot.visible ? 8 : 0
+        anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignRight
+        role: "labelSmall"
+        emphasized: true
+        tabular: true
+        text: root.readout
+        color: M3Theme.m3OnSurfaceVariant
+    }
+
+    // 4. Split Track + Vertical Stop-Bar Handle
     Item {
         id: trackBox
-        width: root.width
-            - (leadBtn.visible ? leadBtn.width + root.spacing : 0)
-            - (trailBtn.visible ? trailBtn.width + root.spacing : 0)
-        height: 36
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: leadBtn.visible ? leadBtn.right : parent.left
+        anchors.leftMargin: leadBtn.visible ? 12 : 0
+        anchors.right: readoutLbl.left
+        anchors.rightMargin: 10
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
 
         HoverHandler {
             id: trackHover
@@ -70,59 +110,62 @@ Row {
             }
         }
 
-        readonly property real handleX: 6 + Math.max(0, width - 12) * animRatio
-        readonly property real gapHalf: root.dragging ? 5 : 6
+        readonly property real barW: root.dragging ? 5 : 4
+        readonly property real gapHalf: barW / 2 + 6
+        readonly property real handleX: Math.max(barW / 2, Math.min(width - barW / 2, width * animRatio))
 
-        // 1. Active Left Track
+        // Active Left Track (12px outer stadium cap, 4px inner corner facing the bar)
         Rectangle {
-            visible: width > 3
+            readonly property real segW: Math.max(0, trackBox.handleX - trackBox.gapHalf)
+            visible: segW > 3
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, trackBox.handleX - trackBox.gapHalf)
-            height: 20
-            color: root.iconActive ? M3Theme.m3Primary : M3Theme.m3Outline
-            topLeftRadius: 10
-            bottomLeftRadius: 10
-            topRightRadius: M3Theme.cornerExtraSmall
-            bottomRightRadius: M3Theme.cornerExtraSmall
+            width: segW
+            height: 24
+            color: root.iconActive ? M3Theme.m3PrimaryTone : M3Theme.m3Outline
+            topLeftRadius: Math.min(12, segW / 2)
+            bottomLeftRadius: Math.min(12, segW / 2)
+            topRightRadius: Math.min(4, segW / 2)
+            bottomRightRadius: Math.min(4, segW / 2)
             Behavior on color { ColorAnimation { duration: M3Theme.dur(M3Theme.fastEffectsMs) } }
         }
 
-        // 2. Inactive Right Track + Official 4px End-Stop Dot
+        // Inactive Right Track + Official 4px End-Stop Dot
         Rectangle {
-            visible: width > 3
+            readonly property real segW: Math.max(0, trackBox.width - trackBox.handleX - trackBox.gapHalf)
+            visible: segW > 3
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, trackBox.width - trackBox.handleX - trackBox.gapHalf)
-            height: 20
+            width: segW
+            height: 24
             color: M3Theme.m3SecondaryContainer
-            topLeftRadius: M3Theme.cornerExtraSmall
-            bottomLeftRadius: M3Theme.cornerExtraSmall
-            topRightRadius: 10
-            bottomRightRadius: 10
+            topLeftRadius: Math.min(4, segW / 2)
+            bottomLeftRadius: Math.min(4, segW / 2)
+            topRightRadius: Math.min(12, segW / 2)
+            bottomRightRadius: Math.min(12, segW / 2)
             Behavior on color { ColorAnimation { duration: M3Theme.dur(M3Theme.fastEffectsMs) } }
 
             Rectangle {
-                visible: parent.width > 16
+                visible: parent.width > 18
                 width: 4
                 height: 4
                 radius: 2
                 anchors.right: parent.right
-                anchors.rightMargin: 6
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 color: M3Theme.m3OnSecondaryContainer
                 opacity: 0.72
             }
         }
 
-        // 3. Vertical Pill Handle (narrows & elongates on press)
+        // Vertical Pill Handle
         Rectangle {
-            width: root.dragging ? 2.5 : (root.hovered ? 5 : 4)
-            height: root.dragging ? 34 : (root.hovered ? 30 : 28)
+            width: trackBox.barW
+            height: root.dragging ? 36 : 32
             radius: width / 2
             x: trackBox.handleX - width / 2
             anchors.verticalCenter: parent.verticalCenter
-            color: root.iconActive ? M3Theme.m3Primary : M3Theme.m3Outline
+            color: root.iconActive ? M3Theme.m3PrimaryTone : M3Theme.m3Outline
 
             Behavior on width { NumberAnimation { duration: M3Theme.dur(M3Theme.fastEffectsMs) } }
             Behavior on height {
@@ -134,52 +177,13 @@ Row {
             }
         }
 
-        // 4. Floating Value Pill Badge on Drag
-        Rectangle {
-            width: badgeLabel.implicitWidth + 16
-            height: 26
-            radius: 13
-            x: Math.max(0, Math.min(trackBox.width - width, trackBox.handleX - width / 2))
-            y: root.dragging ? -26 : -16
-            color: M3Theme.m3InverseSurface
-            opacity: root.dragging ? 1.0 : 0.0
-            scale: root.dragging ? 1.0 : 0.65
-            transformOrigin: Item.Bottom
-            z: 10
-
-            Behavior on opacity { NumberAnimation { duration: M3Theme.dur(M3Theme.fastEffectsMs) } }
-            Behavior on y {
-                NumberAnimation {
-                    duration: M3Theme.dur(M3Theme.fastSpatialMs)
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: M3Theme.fastSpatialBezier
-                }
-            }
-            Behavior on scale {
-                NumberAnimation {
-                    duration: M3Theme.dur(M3Theme.fastSpatialMs)
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: M3Theme.fastSpatialBezier
-                }
-            }
-
-            M3Text {
-                id: badgeLabel
-                anchors.centerIn: parent
-                role: "labelSmall"
-                emphasized: true
-                tabular: true
-                text: root.readout
-                color: M3Theme.m3InverseOnSurface
-            }
-        }
-
         MouseArea {
             id: dragArea
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             function updateAt(mx) {
-                const r = Math.max(0, Math.min(1, (mx - 6) / Math.max(1, trackBox.width - 12)));
+                if (trackBox.width <= 0) return;
+                const r = Math.max(0, Math.min(1, mx / trackBox.width));
                 trackBox.animRatio = r;
                 root.moved(r);
             }
@@ -190,18 +194,5 @@ Row {
                 root.moved(Math.max(0, Math.min(1, root.clamped + step)));
             }
         }
-    }
-
-    // Optional trailing action button (e.g. Audio output device picker chevron)
-    M3IconButton {
-        id: trailBtn
-        visible: root.trailingIcon !== ""
-        anchors.verticalCenter: parent.verticalCenter
-        size: 36
-        iconSize: 18
-        icon: root.trailingIcon
-        variant: "tonal"
-        active: root.trailingActive
-        onClicked: root.trailingClicked()
     }
 }
