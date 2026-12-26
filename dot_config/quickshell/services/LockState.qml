@@ -32,6 +32,9 @@ Singleton {
 
     property string errorMsg: ""
     property bool authenticating: false
+    // Ephemeral in-memory buffer so dual-monitor surfaces (AOC + HP) stay in sync;
+    // wiped immediately on lock, submit, error, and unlock — never logged or persisted.
+    property string buffer: ""
     readonly property bool prompting: pam.responseRequired
     readonly property string message: pam.message
 
@@ -52,6 +55,7 @@ Singleton {
     function lock() {
         if (locked)
             return;
+        buffer = "";
         errorMsg = "";
         authenticating = false;
         unlocking = false;
@@ -64,6 +68,7 @@ Singleton {
         if (locked)
             return;
         safety.stop();
+        buffer = "";
         unlocking = false;
         locked = true;
         pam.start();
@@ -104,11 +109,13 @@ Singleton {
     }
 
     function submit(pw) {
-        if (!pam.responseRequired || authenticating || pw.length === 0)
+        const candidate = (pw !== undefined && pw !== null) ? String(pw) : buffer;
+        if (!pam.responseRequired || authenticating || candidate.length === 0)
             return;
+        buffer = "";
         errorMsg = "";
         authenticating = true;
-        pam.respond(pw);
+        pam.respond(candidate);
     }
 
     PamContext {
@@ -122,6 +129,7 @@ Singleton {
 
         onCompleted: result => {
             root.authenticating = false;
+            root.buffer = "";
             if (result === PamResult.Success) {
                 // Don't drop the surface yet: flip `unlocking` so LockContent can play its
                 // exit animation, then unlockTimer clears `locked` once it's done. This is
@@ -135,16 +143,20 @@ Singleton {
                 pam.start(); // fresh prompt, still locked
             }
         }
-        onError: root.errorMsg = "Authentication error"
+        onError: {
+            root.buffer = "";
+            root.errorMsg = "Authentication error";
+        }
     }
 
     // Fires after the exit animation. The one and only place `locked` gets cleared, and
     // it's only ever armed by PamResult.Success above. Length matches LockContent's exit.
     Timer {
         id: unlockTimer
-        interval: Theme.reducedMotion ? 0 : Theme.dExpand   // matches LockContent's exit
+        interval: Theme.dur(Theme.m3DefaultSpatialMs)
         repeat: false
         onTriggered: {
+            root.buffer = "";
             root.locked = false;
             root.unlocking = false;
         }

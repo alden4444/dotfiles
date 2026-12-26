@@ -1,93 +1,237 @@
 import QtQuick
 import "../../theme"
-import "../../components"
 import "../../config"
 
-// A Material-You quick-settings tile: rounded, fills with accent when `on`, with an icon
-// badge plus a label and sublabel. On tiles that have a settings menu (`hasMenu`), pressing
-// the ICON badge toggles on/off while pressing the rest of the tile opens menu().
-// On plain tiles, pressing anywhere just toggles.
-Rectangle {
+// Pixel 9 / Android 16 Material 3 Expressive Quick Settings Pill Toggle.
+// Expressive state morphing:
+//   - Inactive (!on): 20px (m3CornerLargeIncreased) tonal card in m3SurfaceContainerHigh, outlined icon
+//   - Pressed:        12px (m3CornerMedium) squircle + 0.97 scale on m3FastSpatialBezier
+//   - Active (on):    32px (full stadium pill) in m3Primary with m3OnPrimary ink and filled icon
+Item {
     id: tile
 
     property string label: ""
     property string sublabel: ""
-    property string icon: ""              // custom Icon name (the preferred path)
-    property string glyph: ""             // old nerd-font fallback
-    property Component iconSource: null   // optional custom component (e.g. WifiIcon) instead of the icon
+    property string icon: ""
+    property string glyph: ""
+    property Component iconSource: null
     property bool on: false
     property bool hasMenu: false
     signal toggled()
     signal menu()
 
     implicitHeight: Config.ccTileHeight
-    radius: Theme.rXl
-    color: on ? Theme.accent : Theme.surfaceOverlay
-    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
+    height: Config.ccTileHeight
 
-    // body click: open the menu if there is one, else toggle. Declared first so the
-    // badge's MouseArea stacks on top of it.
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: tile.hasMenu ? tile.menu() : tile.toggled()
+    readonly property bool mainHovered: mainHover.hovered
+    readonly property bool mainPressed: mainMouse.pressed
+    readonly property bool menuHovered: menuHover.hovered
+    readonly property bool menuPressed: menuMouse.pressed
+    readonly property bool anyPressed: mainPressed || menuPressed
+
+    readonly property real _targetRadius: anyPressed
+        ? Theme.m3CornerMedium
+        : (on ? height / 2 : Theme.m3CornerLargeIncreased)
+
+    readonly property color _bgColor: on ? Theme.m3Primary : Theme.m3SurfaceContainerHigh
+    readonly property color _inkColor: on ? Theme.m3OnPrimary : Theme.m3OnSurface
+    readonly property color _subColor: on
+        ? Theme.alpha(Theme.m3OnPrimary, 0.80)
+        : Theme.m3OnSurfaceVariant
+
+    readonly property string _m3Glyph: {
+        if (icon === "wifi") return on ? "wifi" : "wifi_off";
+        if (icon === "volume") return on ? "volume_up" : "volume_off";
+        if (icon === "volumeMuted") return "volume_off";
+        if (icon === "bluetooth") return on ? "bluetooth_connected" : "bluetooth";
+        if (icon === "display") return "desktop_windows";
+        if (icon === "dnd") return "do_not_disturb_on";
+        if (icon === "night") return "nightlight";
+        if (icon === "mic") return "mic";
+        return icon !== "" ? icon : "tune";
     }
 
-    // icon badge: its own click always toggles on/off, menu or no menu
     Rectangle {
-        id: badge
-        anchors.left: parent.left
-        anchors.leftMargin: Theme.s3
-        anchors.verticalCenter: parent.verticalCenter
-        width: 40; height: 40; radius: 20
-        color: tile.on ? Theme.alpha(Theme.onAccent, 0.18) : Theme.alpha(Theme.accent, 0.18)
-        Icon {
-            anchors.centerIn: parent
-            visible: tile.iconSource === null && tile.icon !== ""
-            name: tile.icon
-            color: tile.on ? Theme.onAccent : Theme.accent
+        id: body
+        anchors.fill: parent
+        radius: tile._targetRadius
+        color: tile._bgColor
+        scale: tile.anyPressed ? 0.97 : 1.0
+        clip: true
+
+        Behavior on radius {
+            NumberAnimation {
+                duration: Theme.dur(Theme.m3FastSpatialMs)
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.m3FastSpatialBezier
+            }
         }
-        StyledText {
-            anchors.centerIn: parent
-            visible: tile.iconSource === null && tile.icon === ""
-            font.family: Theme.fontGlyph
-            font.pixelSize: Theme.iconSize
-            text: tile.glyph
-            color: tile.on ? Theme.onAccent : Theme.accent
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.dur(Theme.m3FastSpatialMs)
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.m3FastSpatialBezier
+            }
         }
-        Loader {
-            anchors.centerIn: parent
-            active: tile.iconSource !== null
-            sourceComponent: tile.iconSource
+        Behavior on color {
+            ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
         }
+
+        // Main toggle hit target state layer
+        Rectangle {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: tile.hasMenu ? Math.max(0, parent.width - 34) : parent.width
+            color: tile._inkColor
+            opacity: tile.mainPressed ? Theme.m3StatePressed : (tile.mainHovered ? Theme.m3StateHover : 0.0)
+            Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+        }
+
+        Row {
+            anchors.left: parent.left
+            anchors.leftMargin: 14
+            anchors.right: tile.hasMenu ? splitDiv.left : parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+
+            // Expressive variable Material Symbol (morphs FILL 0 -> 1 & wght 400 -> 600)
+            Item {
+                id: iconWrap
+                width: 22
+                height: 22
+                anchors.verticalCenter: parent.verticalCenter
+
+                Text {
+                    visible: tile.iconSource === null
+                    anchors.centerIn: parent
+                    text: tile._m3Glyph
+                    color: tile._inkColor
+                    font.family: Theme.m3FontIcon
+                    font.pixelSize: 21
+                    font.variableAxes: ({
+                        "FILL": tile.on ? 1.0 : 0.0,
+                        "wght": tile.on ? 600 : 400,
+                        "GRAD": 0,
+                        "opsz": 24
+                    })
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+                }
+
+                Loader {
+                    anchors.centerIn: parent
+                    active: tile.iconSource !== null
+                    sourceComponent: tile.iconSource
+                }
+            }
+
+            Column {
+                width: Math.max(0, parent.width - iconWrap.width - parent.spacing)
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 1
+
+                Text {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: tile.label
+                    color: tile._inkColor
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 13
+                    font.variableAxes: ({
+                        "wght": tile.on ? 600 : 500,
+                        "GRAD": Theme.m3OpticalGrad,
+                        "ROND": 100
+                    })
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+                }
+
+                Text {
+                    visible: tile.sublabel !== ""
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: tile.sublabel
+                    color: tile._subColor
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 11
+                    font.variableAxes: ({
+                        "wght": 400,
+                        "GRAD": Theme.m3OpticalGrad,
+                        "ROND": 0
+                    })
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+                }
+            }
+        }
+
+        HoverHandler {
+            id: mainHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
         MouseArea {
-            anchors.fill: parent
+            id: mainMouse
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: tile.hasMenu ? Math.max(0, parent.width - 34) : parent.width
             cursorShape: Qt.PointingHandCursor
             onClicked: tile.toggled()
         }
-    }
 
-    // labels: no MouseArea here, so clicks fall through to the body
-    Column {
-        anchors.left: badge.right
-        anchors.leftMargin: Theme.s3
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.s3
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 1
-        StyledText {
-            variant: "body"
-            font.weight: Theme.wMedium
-            text: tile.label
-            color: tile.on ? Theme.onAccent : Theme.inkPrimary
+        // Split sub-view chevron button on trailing 34px edge
+        Rectangle {
+            id: splitDiv
+            visible: tile.hasMenu
+            width: 1
+            height: 24
+            anchors.right: parent.right
+            anchors.rightMargin: 34
+            anchors.verticalCenter: parent.verticalCenter
+            color: tile.on
+                ? Theme.alpha(Theme.m3OnPrimary, 0.24)
+                : Theme.alpha(Theme.m3OutlineVariant, 0.55)
         }
-        StyledText {
-            width: parent.width
-            elide: Text.ElideRight
-            variant: "caption"
-            visible: text !== ""
-            text: tile.sublabel
-            color: tile.on ? Theme.onAccent : Theme.inkDim
+
+        Item {
+            visible: tile.hasMenu
+            width: 34
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+
+            HoverHandler {
+                id: menuHover
+                cursorShape: Qt.PointingHandCursor
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                color: tile._inkColor
+                opacity: tile.menuPressed ? Theme.m3StatePressed : (tile.menuHovered ? Theme.m3StateHover : 0.0)
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                text: "chevron_right"
+                color: tile._inkColor
+                font.family: Theme.m3FontIcon
+                font.pixelSize: 19
+                font.variableAxes: ({
+                    "FILL": 0,
+                    "wght": 500,
+                    "GRAD": 0,
+                    "opsz": 20
+                })
+            }
+
+            MouseArea {
+                id: menuMouse
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: tile.menu()
+            }
         }
     }
 }

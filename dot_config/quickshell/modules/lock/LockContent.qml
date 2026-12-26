@@ -1,323 +1,487 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import "../../theme"
 import "../../services"
-import "../../components"
 import "../../config"
 
-// The visual guts of the lock screen, split out of Lock.qml so it can be previewed
-// without actually locking the session (you do NOT want to trigger a real lock just to
-// eyeball it). Modelled on the macOS Tahoe lock: full-bleed wallpaper, a big translucent
-// clock with the date above it up top, and an avatar / name down the bottom. The password
-// box is HIDDEN until you press a key (before that it's a small "Press Any Key to Enter
-// Password" hint, same as macOS). Auth still runs entirely through LockState (fail-closed,
-// PAM); this is only chrome. Fills its parent (a WlSessionLockSurface, or a preview window).
+// Pixel 9 / Android 16 Material 3 Expressive Dark-Theme Lock Screen Surface.
+// Grounded strictly in official M3X tokens (~/.local/state/quickshell/user/generated/m3x-tokens.json):
+//   - Wallpaper + flat M3 dark scrim (zero blur/Liquid Glass shaders, zero sci-fi borders or fake telemetry)
+//   - Expressive Google Sans Flex tabular hero clock (m3Primary) + date header (m3OnSurface)
+//   - Tonal status & identity capsules (m3SurfaceContainer / m3SecondaryContainer)
+//   - Morphing password container (20px rounded tonal card -> 28px stadium pill while typing -> 16px error shake)
+//   - Dual-monitor synchronised input (AOC + HP) with fail-closed LockState PAM ("su")
 Item {
     id: root
 
-    // Drives both animations off one bool. `entered` flips true a beat AFTER the surface
-    // is up (entrance); `shown` then also drops back to false the moment LockState starts
-    // unlocking, so every element that animated IN on `shown` animates back OUT on the
-    // way to teardown, using the exact same Behaviors. Symmetric lock / unlock for free.
-    //
-    // Why the beat: the entrance used to stutter and the exit didn't, purely because the
-    // exit runs warm (every element's drop-shadow layer FBO + shader already built) while
-    // the entrance ran cold. Two things make them match now:
-    //   1. this timer lets the heavy first frame (snapshot decode + blur FBO build) settle
-    //      before the spring-in starts, and
-    //   2. the clusters sit at a hair above 0 opacity (not a hard 0) until `shown`, so Qt
-    //      doesn't cull them and actually PAINTS them invisibly during this beat, building
-    //      their shadow FBOs ahead of time. Then the spring-in runs fully warm, same as the
-    //      exit. (A hard 0 gets culled, so the FBOs would build cold mid-animation instead.)
+    property string outputName: ""
     property bool entered: false
+    property bool hasError: false
+
     Component.onCompleted: enterDelay.start()
     Timer {
         id: enterDelay
-        interval: Theme.reducedMotion ? 0 : 90
+        interval: Theme.reducedMotion ? 0 : 70
         repeat: false
         onTriggered: root.entered = true
     }
+
     readonly property bool shown: entered && !LockState.unlocking
+    readonly property bool hasInput: LockState.buffer.length > 0 || LockState.authenticating
+    readonly property string userName: Quickshell.env("USER") || "user"
 
-    // flips true on the first keypress: swaps the hint out for the password field
-    property bool typing: false
-
-    // connector name of the monitor this surface is on (set by Lock.qml)
-    property string outputName: ""
-    readonly property string userName: {
-        const u = Quickshell.env("USER") || "user";
-        return u.charAt(0) + u.slice(1);
+    SystemClock {
+        id: clk
+        precision: SystemClock.Minutes
     }
 
-    SystemClock { id: clk; precision: SystemClock.Minutes }
-
-    // ── Solid black background ──
+    // ── 1. Wallpaper + Calm Flat M3 Dark Scrim (Pure Opaque M3X, No Blur Shaders) ──
     Rectangle {
         anchors.fill: parent
-        color: "#000000"
+        color: Theme.m3Surface
     }
 
-    // catches the first keypress (any key) to reveal the password field, seeding the
-    // typed character. Holds focus until then; afterwards the TextInput owns focus.
-    Item {
-        id: keyCatcher
+    Image {
         anchors.fill: parent
-        focus: !root.typing
-        Keys.onPressed: (event) => {
-            if (root.typing) return;
-            switch (event.key) {
-            case Qt.Key_Shift: case Qt.Key_Control: case Qt.Key_Alt:
-            case Qt.Key_Meta: case Qt.Key_CapsLock: case Qt.Key_AltGr:
-                return;   // ignore lone modifiers
-            }
-            root.typing = true;
-            pwField.forceActiveFocus();
-            if (event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 0x20) {
-                pwField.text = event.text;
-                pwField.cursorPosition = pwField.text.length;
-            }
-            event.accepted = true;
-        }
+        source: Config.wallpaper !== "" ? ("file://" + Config.wallpaper) : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
     }
 
-    // ── status glyphs, top-right ──
-    Row {
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(Theme.m3Scrim.r, Theme.m3Scrim.g, Theme.m3Scrim.b, 0.56)
+    }
+
+    // Clicking anywhere focuses this monitor's password field immediately
+    MouseArea {
+        anchors.fill: parent
+        onPressed: pwField.forceActiveFocus()
+    }
+
+    // ── 2. Top-Right Discreet Tonal Status Capsule ──
+    Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.rightMargin: Theme.s5
-        anchors.topMargin: Theme.s4
-        spacing: Theme.s3
-        opacity: root.shown ? 0.9 : (LockState.unlocking ? 0 : 0.01)   // 0.01 (not 0) pre-warms its FBOs on entrance; true 0 on unlock leaves no ghost
-        Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dExpand); easing.type: Easing.OutCubic } }
+        anchors.rightMargin: 16
+        anchors.topMargin: 12
+        height: 36
+        width: statusRow.implicitWidth + 24
+        radius: 18
+        color: Theme.m3SurfaceContainer
+        border.width: 1
+        border.color: Theme.alpha(Theme.m3OutlineVariant, 0.35)
 
-        BatteryIcon {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: Battery.available
-            level: Battery.percentage / 100
-            low: Battery.low
-            charging: Battery.charging
-        }
-        WifiIcon {
-            anchors.verticalCenter: parent.verticalCenter
-            active: Network.connected
-            strength: Network.connected ? (Network.isWifi ? Network.signalStrength : 1) : 0
-            color: "#ffffff"
-            dimColor: Qt.rgba(1, 1, 1, 0.35)
-        }
-    }
+        opacity: root.shown ? 1.0 : (LockState.unlocking ? 0.0 : 0.01)
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3DefaultEffectsMs) } }
 
-    // ── TOP: date over a big translucent clock ──
-    Column {
-        id: topCluster
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: root.height * 0.115
-        spacing: -root.height * 0.01
-        opacity: root.shown ? 1 : (LockState.unlocking ? 0 : 0.01)   // 0.01 (not 0) pre-warms its FBOs on entrance; true 0 on unlock leaves no ghost
-        Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dExpand); easing.type: Easing.OutCubic } }
-        transform: Translate { y: root.shown ? 0 : -26; Behavior on y { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } } }
+        Row {
+            id: statusRow
+            anchors.centerIn: parent
+            spacing: 10
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(clk.date, "dddd, MMMM d")
-            font.family: "SF Pro Display"
-            font.weight: 600
-            font.pixelSize: Math.round(root.height * 0.024)
-            color: Qt.rgba(1, 1, 1, 0.82)
-            renderType: Text.QtRendering
-            renderTypeQuality: Text.VeryHighRenderTypeQuality   // macOS-match: big distance-field texture so QtRendering isn't soft
-            layer.enabled: true
-            layer.effect: MultiEffect { shadowEnabled: true; shadowColor: Qt.rgba(0,0,0,0.35); shadowBlur: 0.5; shadowVerticalOffset: 1; blurMax: 16 }
-        }
-        Text {
-            id: clockText
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(clk.date, "h:mm")
-            font.family: "SF Pro Display"
-            font.pixelSize: Math.round(root.height * 0.135)
-            font.letterSpacing: -7
-            font.weight: 600
-            color: Qt.rgba(1, 1, 1, 0.82)
-            renderType: Text.QtRendering
-            renderTypeQuality: Text.VeryHighRenderTypeQuality   // macOS-match: big distance-field texture so QtRendering isn't soft
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.28)
-                shadowBlur: 0.9
-                shadowVerticalOffset: 2
-                blurMax: 40
-            }
-        }
-    }
-
-    // ── BOTTOM: avatar, name, then the hint OR the password pill ──
-    Column {
-        id: bottomCluster
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: root.height * 0.085
-        spacing: Math.round(root.height * 0.018)
-        opacity: root.shown ? 1 : (LockState.unlocking ? 0 : 0.01)   // 0.01 (not 0) pre-warms its FBOs on entrance; true 0 on unlock leaves no ghost
-        Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dExpand); easing.type: Easing.OutCubic } }
-        transform: Translate { y: root.shown ? 0 : 26; Behavior on y { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } } }
-
-        Rectangle {
-            id: avatar
-
-            visible: false
-
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.round(root.height * 0.055)
-            height: width
-            radius: width / 2
-            color: Qt.rgba(1, 1, 1, 0.16)
-            border.width: 1.5
-            border.color: Qt.rgba(1, 1, 1, 0.45)
-            scale: root.shown ? 1 : 0.88
-            Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
-            Icon {
-                anchors.centerIn: parent
-                name: "person"
-                size: parent.width * 0.62
-                color: "#ffffff"
-            }
-        }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: root.userName
-            font.family: Theme.fontBody
-            font.weight: 700
-            font.letterSpacing: -0.5
-            font.pixelSize: Math.round(root.height * 0.017)
-            color: Qt.rgba(1, 1, 1, 0.95)
-            renderType: Text.QtRendering
-            renderTypeQuality: Text.VeryHighRenderTypeQuality   // macOS-match: big distance-field texture so QtRendering isn't soft
-            layer.enabled: true
-            layer.effect: MultiEffect { shadowEnabled: true; shadowColor: Qt.rgba(0,0,0,0.3); shadowBlur: 0.5; shadowVerticalOffset: 1; blurMax: 12 }
-        }
-
-        // one slot, fixed height, so nothing jumps when the hint swaps for the pill
-        Item {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.max(210, root.width * 0.09)
-            height: Math.round(root.height * 0.029)
-
-            // pre-reveal hint
             Text {
-                anchors.centerIn: parent
-                visible: opacity > 0
-                opacity: root.typing ? 0 : 1
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
-                text: "Press Any Key to Enter Password"
-                font.family: Theme.fontBody
-                font.weight: 700
-                font.letterSpacing: -0.5
-                font.pixelSize: Math.round(root.height * 0.0135)
-                color: Qt.rgba(1, 1, 1, 0.6)
-                renderType: Text.QtRendering
-                renderTypeQuality: Text.VeryHighRenderTypeQuality   // macOS-match: big distance-field texture so QtRendering isn't soft
-                layer.enabled: true
-                layer.effect: MultiEffect { shadowEnabled: true; shadowColor: Qt.rgba(0,0,0,0.3); shadowBlur: 0.5; shadowVerticalOffset: 1; blurMax: 10 }
+                visible: GlobalState.dnd
+                anchors.verticalCenter: parent.verticalCenter
+                text: "do_not_disturb_on"
+                color: Theme.m3Tertiary
+                font.family: Theme.m3FontIcon
+                font.pixelSize: 16
+                font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
             }
 
-            // password pill (frosted). Appears on the first keypress; shakes on a bad try.
-            Rectangle {
-                id: pill
-                anchors.fill: parent
-                radius: height / 2
-                visible: opacity > 0
-                opacity: root.typing ? 1 : 0
-                scale: root.typing ? 1 : 0.96
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
-                Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
-                color: pwField.activeFocus ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.15)
-                border.width: 1
-                property bool err: false
-                border.color: err ? Qt.rgba(1, 0.35, 0.35, 0.9) : Qt.rgba(1, 1, 1, 0.3)
-                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                transform: Translate { id: shakeT; x: 0 }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Network.connected ? (Network.isWifi ? "wifi" : "lan") : "wifi_off"
+                color: Network.connected ? Theme.m3OnSurface : Theme.alpha(Theme.m3OnSurfaceVariant, 0.5)
+                font.family: Theme.m3FontIcon
+                font.pixelSize: 16
+                font.variableAxes: ({ "FILL": Network.connected ? 1 : 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+            }
 
-                TextInput {
-                    id: pwField
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    horizontalAlignment: TextInput.AlignLeft
-                    echoMode: TextInput.Password
-                    passwordCharacter: ""
-                    color: "#ffffff"
-                    font.family: "JetBrainsMono Nerd Font Propo"
-                    font.letterSpacing: 2
-                    font.pixelSize: Math.round(root.height * 0.01)
-                    clip: true
-                    enabled: root.typing && LockState.prompting && !LockState.authenticating
-                    onAccepted: { LockState.submit(text); text = ""; }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Audio.muted ? "volume_off" : "volume_up"
+                color: Audio.muted ? Theme.m3Error : Theme.m3OnSurface
+                font.family: Theme.m3FontIcon
+                font.pixelSize: 17
+                font.variableAxes: ({ "FILL": Audio.muted ? 0 : 1, "wght": 500, "GRAD": 0, "opsz": 20 })
+            }
 
-                    // Chunky, fully-rounded caret to match the macOS reference: a fat pill
-                    // instead of the default hairline. Sized off root.height so it scales, and
-                    // vertically centred in the field. Soft fade-blink rather than a hard toggle.
-                    cursorDelegate: Rectangle {
-                        id: caret
-                        width: Math.max(3, Math.round(root.height * 0.0028))
-                        radius: width / 2
-                        height: Math.round(root.height * 0.017)
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Qt.rgba(1, 1, 1, 0.75)
-                        SequentialAnimation on opacity {
-                            running: pwField.cursorVisible
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 0.15; duration: 580; easing.type: Easing.InOutQuad }
-                            NumberAnimation { to: 1.0;  duration: 580; easing.type: Easing.InOutQuad }
-                            PauseAnimation { duration: 200 }
-                        }
-                    }
+            Row {
+                visible: Battery.available
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
 
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: Math.round(root.height * 0.001)   // clear the fat caret so it sits just left of the text, like the reference
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: pwField.text === ""
-                        text: LockState.authenticating ? "Authenticating…" : "Enter Password"
-                        font.family: Theme.fontBody
-                        font.pixelSize: Math.round(root.height * 0.013)
-                        font.weight: 700
-                        font.letterSpacing: -0.5
-                        color: Qt.rgba(1, 1, 1, 0.6)
-                        renderType: Text.QtRendering
-                        renderTypeQuality: Text.VeryHighRenderTypeQuality
-                    }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Battery.charging ? "battery_charging_full" : (Battery.low ? "battery_alert" : "battery_full")
+                    color: Battery.low ? Theme.m3Error : Theme.m3OnSurface
+                    font.family: Theme.m3FontIcon
+                    font.pixelSize: 16
+                    font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: `${Battery.percentage}%`
+                    color: Theme.m3OnSurface
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 12
+                    font.features: ({ "tnum": 1 })
+                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
                 }
             }
         }
     }
 
-    // wrong-password feedback: shake the pill, flash its border, clear the field
-    Connections {
-        target: LockState
-        function onErrorMsgChanged() {
-            if (LockState.errorMsg !== "") {
-                pwField.text = "";
-                pill.err = true;
-                shake.restart();
-                errClear.restart();
+    // ── 3. Top-Centre Pixel 9 Expressive Date + Hero Clock ──
+    Column {
+        id: topCluster
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: Math.round(root.height * 0.13)
+        spacing: 6
+
+        opacity: root.shown ? 1.0 : (LockState.unlocking ? 0.0 : 0.01)
+        scale: root.shown ? 1.0 : 0.94
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3DefaultEffectsMs) } }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.m3DefaultSpatialBezier
+            }
+        }
+        transform: Translate {
+            y: root.shown ? 0 : -22
+            Behavior on y {
+                NumberAnimation {
+                    duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                }
+            }
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: Qt.formatDateTime(clk.date, "dddd, d MMMM")
+            color: Theme.m3OnSurface
+            font.family: Theme.m3FontSans
+            font.pixelSize: Math.round(Math.min(24, Math.max(18, root.height * 0.019)))
+            font.variableAxes: ({
+                "wght": 600,
+                "GRAD": Theme.m3OpticalGrad,
+                "ROND": 100
+            })
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: Qt.formatDateTime(clk.date, Config.clock24h ? "HH:mm" : "h:mm")
+            color: Theme.m3Primary
+            font.family: Theme.m3FontSans
+            font.pixelSize: Math.round(Math.min(132, Math.max(96, root.height * 0.106)))
+            font.letterSpacing: -3
+            font.features: ({ "tnum": 1 })
+            font.variableAxes: ({
+                "wght": 700,
+                "ROND": 100,
+                "GRAD": 0,
+                "opsz": 144
+            })
+        }
+    }
+
+    // ── 4. Bottom User Chip + Expressive Morphing Password Capsule ──
+    Column {
+        id: bottomCluster
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Math.round(root.height * 0.10)
+        spacing: 14
+
+        opacity: root.shown ? 1.0 : (LockState.unlocking ? 0.0 : 0.01)
+        scale: root.shown ? 1.0 : 0.94
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3DefaultEffectsMs) } }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.m3DefaultSpatialBezier
+            }
+        }
+        transform: Translate {
+            y: root.shown ? 0 : 22
+            Behavior on y {
+                NumberAnimation {
+                    duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                }
+            }
+        }
+
+        // Tonal User Identity Chip
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: 34
+            width: userRow.implicitWidth + 18
+            radius: 17
+            color: Theme.m3SurfaceContainer
+            border.width: 1
+            border.color: Theme.alpha(Theme.m3OutlineVariant, 0.35)
+
+            Row {
+                id: userRow
+                anchors.centerIn: parent
+                spacing: 8
+
+                Rectangle {
+                    width: 22
+                    height: 22
+                    radius: 11
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.m3SecondaryContainer
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "person"
+                        color: Theme.m3OnSecondaryContainer
+                        font.family: Theme.m3FontIcon
+                        font.pixelSize: 14
+                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.userName
+                    color: Theme.m3OnSurface
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 13
+                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                }
+            }
+        }
+
+        // Expressive Morphing Password Container:
+        // 20px tonal card at rest -> 28px stadium pill while typing -> 16px error container on failed auth
+        Rectangle {
+            id: pwPill
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 348
+            height: 56
+            radius: root.hasError
+                ? Theme.m3CornerLarge
+                : (root.hasInput ? 28 : Theme.m3CornerLargeIncreased)
+            color: root.hasError ? Theme.m3ErrorContainer : Theme.m3SurfaceContainerHigh
+            border.width: (root.hasError || root.hasInput || pwField.activeFocus) ? 2 : 1
+            border.color: root.hasError
+                ? Theme.m3Error
+                : ((root.hasInput || pwField.activeFocus) ? Theme.m3Primary : Theme.alpha(Theme.m3OutlineVariant, 0.55))
+
+            transform: Translate { id: shakeTx; x: 0 }
+
+            Behavior on radius {
+                NumberAnimation {
+                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                }
+            }
+            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+            Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 8
+                spacing: 10
+
+                // Leading Morphing Lock / Error Badge
+                Rectangle {
+                    width: 36
+                    height: 36
+                    anchors.verticalCenter: parent.verticalCenter
+                    radius: root.hasError ? 11 : (root.hasInput ? 18 : 13)
+                    color: root.hasError
+                        ? Theme.m3Error
+                        : (root.hasInput ? Theme.m3PrimaryContainer : Theme.m3SurfaceContainerHighest)
+
+                    Behavior on radius {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3FastSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3FastSpatialBezier
+                        }
+                    }
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.hasError ? "error" : (LockState.authenticating ? "hourglass_top" : "lock")
+                        color: root.hasError
+                            ? Theme.m3OnError
+                            : (root.hasInput ? Theme.m3OnPrimaryContainer : Theme.m3OnSurfaceVariant)
+                        font.family: Theme.m3FontIcon
+                        font.pixelSize: 18
+                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                    }
+                }
+
+                // Synchronised Password Input
+                TextInput {
+                    id: pwField
+                    width: 232
+                    height: 40
+                    anchors.verticalCenter: parent.verticalCenter
+                    verticalAlignment: TextInput.AlignVCenter
+                    echoMode: TextInput.Password
+                    passwordCharacter: "•"
+                    color: root.hasError ? Theme.m3OnErrorContainer : Theme.m3OnSurface
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 18
+                    clip: true
+                    enabled: LockState.prompting && !LockState.authenticating
+
+                    onTextEdited: {
+                        if (root.hasError) root.hasError = false;
+                        LockState.buffer = text;
+                    }
+                    onAccepted: LockState.submit(LockState.buffer)
+                    Keys.onEscapePressed: {
+                        LockState.buffer = "";
+                        text = "";
+                    }
+
+                    cursorDelegate: Rectangle {
+                        width: 2
+                        height: 20
+                        radius: 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: root.hasError ? Theme.m3Error : Theme.m3Primary
+                        visible: pwField.activeFocus
+                        SequentialAnimation on opacity {
+                            running: pwField.cursorVisible && pwField.activeFocus
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.15; duration: Config.caretBlink; easing.type: Easing.InOutQuad }
+                            NumberAnimation { to: 1.0;  duration: Config.caretBlink; easing.type: Easing.InOutQuad }
+                        }
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: LockState.buffer.length === 0
+                        text: LockState.authenticating ? "Unlocking…" : "Enter password"
+                        color: root.hasError ? Theme.m3OnErrorContainer : Theme.m3OnSurfaceVariant
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 14
+                        font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                    }
+                }
+
+                // Trailing Morphing Submit Button (20px circle idle -> 14px filled squircle while typing -> 10px pressed)
+                Rectangle {
+                    width: 40
+                    height: 40
+                    anchors.verticalCenter: parent.verticalCenter
+                    radius: submitMa.pressed ? 10 : (LockState.buffer.length > 0 ? 14 : 20)
+                    color: LockState.buffer.length > 0 ? Theme.m3Primary : Theme.m3SurfaceContainerHighest
+                    scale: submitMa.pressed ? 0.92 : 1.0
+
+                    Behavior on radius {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3FastSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3FastSpatialBezier
+                        }
+                    }
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3FastSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3FastSpatialBezier
+                        }
+                    }
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "arrow_forward"
+                        color: LockState.buffer.length > 0 ? Theme.m3OnPrimary : Theme.m3OnSurfaceVariant
+                        font.family: Theme.m3FontIcon
+                        font.pixelSize: 20
+                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                    }
+
+                    MouseArea {
+                        id: submitMa
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        enabled: LockState.buffer.length > 0 && LockState.prompting && !LockState.authenticating
+                        onClicked: LockState.submit(LockState.buffer)
+                    }
+                }
+            }
+        }
+
+        // Fixed-height error feedback slot (no vertical layout jump on error)
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 348
+            height: 20
+
+            Text {
+                anchors.centerIn: parent
+                visible: LockState.errorMsg !== ""
+                text: LockState.errorMsg
+                color: Theme.m3Error
+                font.family: Theme.m3FontSans
+                font.pixelSize: 12
+                font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
             }
         }
     }
-    SequentialAnimation {
-        id: shake
-        NumberAnimation { target: shakeT; property: "x"; to: -10; duration: 45 }
-        NumberAnimation { target: shakeT; property: "x"; to: 9;  duration: 60 }
-        NumberAnimation { target: shakeT; property: "x"; to: -6; duration: 55 }
-        NumberAnimation { target: shakeT; property: "x"; to: 3;  duration: 50 }
-        NumberAnimation { target: shakeT; property: "x"; to: 0;  duration: 45 }
-    }
-    Timer { id: errClear; interval: 1200; onTriggered: pill.err = false }
 
-    // focus the key-catcher so the very first keystroke reveals the field
-    function grabFocus() { keyCatcher.forceActiveFocus(); }
+    Connections {
+        target: LockState
+        function onBufferChanged() {
+            if (pwField.text !== LockState.buffer) {
+                pwField.text = LockState.buffer;
+                pwField.cursorPosition = pwField.text.length;
+            }
+        }
+        function onErrorMsgChanged() {
+            if (LockState.errorMsg !== "") {
+                pwField.text = "";
+                root.hasError = true;
+                shakeAnim.restart();
+                errReset.restart();
+                pwField.forceActiveFocus();
+            }
+        }
+    }
+
+    SequentialAnimation {
+        id: shakeAnim
+        NumberAnimation { target: shakeTx; property: "x"; to: -10; duration: 45 }
+        NumberAnimation { target: shakeTx; property: "x"; to: 10;  duration: 55 }
+        NumberAnimation { target: shakeTx; property: "x"; to: -6;  duration: 50 }
+        NumberAnimation { target: shakeTx; property: "x"; to: 4;   duration: 45 }
+        NumberAnimation { target: shakeTx; property: "x"; to: 0;   duration: 40 }
+    }
+
+    Timer {
+        id: errReset
+        interval: 1400
+        repeat: false
+        onTriggered: root.hasError = false
+    }
+
+    function grabFocus() {
+        pwField.text = LockState.buffer;
+        pwField.forceActiveFocus();
+    }
 }

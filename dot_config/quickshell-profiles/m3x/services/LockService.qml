@@ -5,7 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Pam
 import "../theme"
 
-// Fail-closed PAM authentication singleton.
+// Fail-closed PAM authentication singleton with dual-monitor input synchronisation.
 // IMPORTANT: PAM config MUST stay "su" on tempest (never "login", which fails open with nullok).
 Singleton {
     id: root
@@ -14,6 +14,8 @@ Singleton {
     property bool unlocking: false
     property bool authenticating: false
     property string errorMsg: ""
+    // Ephemeral in-memory buffer so AOC + HP surfaces stay synchronised; wiped immediately on lock/submit/error/unlock.
+    property string buffer: ""
     readonly property bool prompting: pam.responseRequired
 
     onLockedChanged: {
@@ -30,6 +32,7 @@ Singleton {
 
     function lock() {
         if (locked) return;
+        buffer = "";
         errorMsg = "";
         authenticating = false;
         unlocking = false;
@@ -38,10 +41,12 @@ Singleton {
     }
 
     function submit(pw) {
-        if (!pam.responseRequired || authenticating || pw.length === 0) return;
+        const candidate = (pw !== undefined && pw !== null) ? String(pw) : buffer;
+        if (!pam.responseRequired || authenticating || candidate.length === 0) return;
+        buffer = "";
         errorMsg = "";
         authenticating = true;
-        pam.respond(pw);
+        pam.respond(candidate);
     }
 
     PamContext {
@@ -50,6 +55,7 @@ Singleton {
 
         onCompleted: result => {
             root.authenticating = false;
+            root.buffer = "";
             if (result === PamResult.Success) {
                 root.unlocking = true;
                 unlockTimer.restart();
@@ -60,7 +66,10 @@ Singleton {
                 pam.start();
             }
         }
-        onError: root.errorMsg = "Authentication error"
+        onError: {
+            root.buffer = "";
+            root.errorMsg = "Authentication error";
+        }
     }
 
     Timer {
@@ -68,6 +77,7 @@ Singleton {
         interval: M3Theme.dur(M3Theme.defaultSpatialMs)
         repeat: false
         onTriggered: {
+            root.buffer = "";
             root.locked = false;
             root.unlocking = false;
         }

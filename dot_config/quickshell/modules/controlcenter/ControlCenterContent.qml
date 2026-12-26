@@ -1,17 +1,19 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import Quickshell
+import Quickshell.Widgets
 import "../../theme"
 import "../../config"
 import "../../services"
 import "../../components"
 
-// Control center guts, living inside the bar's island (see Bar.qml). Android-16 /
-// Material-You quick settings: a 2-column grid of toggle tiles, thick sliders, media,
-// notifications. Tap a tile to toggle; long-press to drill into that domain's sub-view
-// (Wi-Fi / Bluetooth / Audio). Sub-views push/pop with a slide+fade and the island
-// resizes between 'em. The back button's context-aware: sub-view → main → island.
+// Material 3 Expressive (M3X) Dark-Theme Quick Settings Panel (hosted inside Bar.qml's morphHost).
+// Grounded strictly in official M3X tokens (~/.local/state/quickshell/user/generated/m3x-tokens.json):
+//   - Tonal surface hierarchy: m3SurfaceContainer sheet -> m3SurfaceContainerLow groups -> m3SurfaceContainerHigh cards
+//   - Expressive active-state shape morphing: 20px rounded tiles -> 12px press squircle -> 32px active stadium pill
+//   - Official M3X split-track sliders for Volume & Brightness
+//   - Dynamic m3SecondaryContainer Media Card with circle -> rounded-square morphing Play/Pause action
+//   - Expressive grouped sub-views & notification feed (20px outer / 4px connected inner -> 20px active pill)
 Item {
     id: root
 
@@ -19,21 +21,39 @@ Item {
     implicitHeight: column.implicitHeight
     clip: true
 
-    property string view: "main"          // which sub-view we're in: main | wifi | bluetooth | audio | display
+    property string view: "main" // main | wifi | bluetooth | audio | display
     property var pskTarget: null
     readonly property var brightnessMon: Brightness.focused()
-    readonly property int slide: Theme.s6   // how far the sub-views slide on push/pop
+    readonly property int slideOffset: 28
 
+    SystemClock {
+        id: ccClock
+        precision: SystemClock.Minutes
+    }
 
-    function close() { GlobalState.controlCenterOpen = false; }
+    function close() {
+        GlobalState.controlCenterOpen = false;
+    }
+
     function back() {
-        if (view !== "main") { view = "main"; Network.setScanning(false); pskTarget = null; }
-        else close();
+        if (view !== "main") {
+            view = "main";
+            Network.setScanning(false);
+            pskTarget = null;
+        } else {
+            close();
+        }
     }
 
     function wifiClicked(net) {
-        if (net.connected) { net.disconnect(); return; }
-        if (net.known) { net.connect(); return; }
+        if (net.connected) {
+            net.disconnect();
+            return;
+        }
+        if (net.known) {
+            net.connect();
+            return;
+        }
         pskTarget = net;
         Qt.callLater(() => pskField.forceActiveFocus());
     }
@@ -57,26 +77,14 @@ Item {
         Keys.onEscapePressed: root.back()
     }
 
-    // Wi-Fi's tile icon is a live signal meter, so it's gotta be a component, not a plain
-    // glyph. The data-driven tile grid below grabs it by key.
-    Component {
-        id: wifiIconComp
-        WifiIcon {
-            active: Network.connected
-            strength: Network.connected ? (Network.isWifi ? Network.signalStrength : 1) : 0
-            color: Network.wifiEnabled ? Theme.onAccent : Theme.accent
-            dimColor: Network.wifiEnabled ? Theme.alpha(Theme.onAccent, 0.30) : Theme.inkFaint
-        }
-    }
-
     Column {
         id: column
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Theme.s4
+        spacing: 14
 
-        // header: back button + title + (sub-view) master toggle
+        // ── 1. Header Bar: Back/Close + Title/Date + Contextual Actions ──
         Item {
             width: parent.width
             height: 40
@@ -85,59 +93,210 @@ Item {
                 id: backBtn
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                width: 40; height: 40; radius: 20
-                color: backMa.containsMouse ? Theme.fillHigh : Theme.fillLow
-                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.dFast) } }
-                Icon {
-                    anchors.centerIn: parent
-                    name: "back"
-                    color: Theme.inkPrimary
+                width: 36
+                height: 36
+                radius: backMa.pressed ? 10 : 18
+                color: Theme.m3SurfaceContainerHigh
+                scale: backMa.pressed ? 0.92 : 1.0
+
+                Behavior on radius {
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                    }
                 }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                    }
+                }
+
+                HoverHandler { id: backHover; cursorShape: Qt.PointingHandCursor }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: Theme.m3OnSurface
+                    opacity: backMa.pressed ? Theme.m3StatePressed : (backHover.hovered ? Theme.m3StateHover : 0.0)
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: root.view === "main" ? "close" : "arrow_back"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.m3FontIcon
+                    font.pixelSize: 18
+                    font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                }
+
                 MouseArea {
                     id: backMa
                     anchors.fill: parent
-                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.back()
                 }
             }
-            StyledText {
+
+            Column {
                 anchors.left: backBtn.right
-                anchors.leftMargin: Theme.s3
+                anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                variant: "header"
-                text: root.view === "wifi" ? "Wi-Fi"
-                    : root.view === "bluetooth" ? "Bluetooth"
-                    : root.view === "audio" ? "Audio"
-                    : root.view === "display" ? "Display" : "Control Center"
-                color: Theme.inkPrimary
+                spacing: 0
+
+                Text {
+                    text: root.view === "wifi" ? "Wi-Fi"
+                        : root.view === "bluetooth" ? "Bluetooth"
+                        : root.view === "audio" ? "Audio Devices"
+                        : root.view === "display" ? "Displays"
+                        : Qt.formatDateTime(ccClock.date, "dddd, d MMMM")
+                    color: Theme.m3OnSurface
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 15
+                    font.variableAxes: ({
+                        "wght": 600,
+                        "GRAD": Theme.m3OpticalGrad,
+                        "ROND": 100
+                    })
+                }
+
+                Text {
+                    visible: root.view === "main"
+                    text: "Quick Settings"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 11
+                    font.variableAxes: ({
+                        "wght": 500,
+                        "GRAD": Theme.m3OpticalGrad,
+                        "ROND": 0
+                    })
+                }
             }
+
             Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.s3
+                spacing: 8
 
-                // Discreet battery chip in the header
+                // Discreet battery stadium capsule (only on laptops / UPS)
                 Rectangle {
-                    id: batteryChip
-                    anchors.verticalCenter: parent.verticalCenter
                     visible: Battery.available
-                    implicitWidth: batIcon.implicitWidth + Theme.s3 * 2
-                    implicitHeight: 28
-                    radius: Theme.rPill
-                    color: Theme.fillLow
-                    border.color: Theme.hairline
-                    border.width: 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 28
+                    width: batRow.implicitWidth + 16
+                    radius: 14
+                    color: Battery.low ? Theme.m3ErrorContainer : Theme.m3SecondaryContainer
 
-                    BatteryIcon {
-                        id: batIcon
+                    Row {
+                        id: batRow
                         anchors.centerIn: parent
-                        level: Battery.percentage / 100
-                        low: Battery.low
-                        charging: Battery.charging
+                        spacing: 4
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Battery.charging ? "battery_charging_full" : (Battery.low ? "battery_alert" : "battery_full")
+                            color: Battery.low ? Theme.m3OnErrorContainer : Theme.m3OnSecondaryContainer
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 15
+                            font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: `${Battery.percentage}%`
+                            color: Battery.low ? Theme.m3OnErrorContainer : Theme.m3OnSecondaryContainer
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 11
+                            font.features: ({ "tnum": 1 })
+                            font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                        }
                     }
                 }
 
+                // Quick actions on main view: Wallpaper, Settings, Lock, Power
+                Row {
+                    visible: root.view === "main"
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    Repeater {
+                        model: [
+                            { id: "wall",  glyph: "wallpaper" },
+                            { id: "tune",  glyph: "tune" },
+                            { id: "lock",  glyph: "lock" },
+                            { id: "power", glyph: "power_settings_new" }
+                        ]
+
+                        delegate: Rectangle {
+                            id: actBtn
+                            required property var modelData
+                            readonly property bool activeState: modelData.id === "tune" && GlobalState.settingsOpen
+
+                            width: 36
+                            height: 36
+                            radius: actMa.pressed ? 10 : (activeState ? 12 : 18)
+                            color: activeState ? Theme.m3Primary : Theme.m3SurfaceContainerHigh
+                            scale: actMa.pressed ? 0.92 : 1.0
+
+                            Behavior on radius {
+                                NumberAnimation {
+                                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                                    easing.type: Easing.Bezier
+                                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                                }
+                            }
+                            Behavior on scale {
+                                NumberAnimation {
+                                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                                    easing.type: Easing.Bezier
+                                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                                }
+                            }
+                            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                            HoverHandler { id: actHover; cursorShape: Qt.PointingHandCursor }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                color: actBtn.activeState ? Theme.m3OnPrimary : Theme.m3OnSurface
+                                opacity: actMa.pressed ? Theme.m3StatePressed : (actHover.hovered ? Theme.m3StateHover : 0.0)
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: actBtn.modelData.glyph
+                                color: actBtn.activeState ? Theme.m3OnPrimary : Theme.m3OnSurfaceVariant
+                                font.family: Theme.m3FontIcon
+                                font.pixelSize: 18
+                                font.variableAxes: ({
+                                    "FILL": actBtn.activeState ? 1 : 0,
+                                    "wght": 500,
+                                    "GRAD": 0,
+                                    "opsz": 20
+                                })
+                            }
+
+                            MouseArea {
+                                id: actMa
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    const k = actBtn.modelData.id;
+                                    if (k === "wall") GlobalState.toggleWallpaperPicker();
+                                    else if (k === "tune") GlobalState.toggleSettings();
+                                    else if (k === "lock") { root.close(); GlobalState.requestLock(); }
+                                    else if (k === "power") GlobalState.toggleLogout();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Master M3 Switch in Wi-Fi / Bluetooth sub-views
                 Toggle {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.view === "wifi" || root.view === "bluetooth"
@@ -147,7 +306,7 @@ Item {
             }
         }
 
-        // view container: overlaid views, push/pop slide + fade
+        // ── 2. View Stack (Main + Sub-Views with M3X DefaultSpatial Spring Push/Pop) ──
         Item {
             id: views
             width: parent.width
@@ -158,31 +317,51 @@ Item {
                           : root.view === "audio" ? audioCol.implicitHeight
                           : displayCol.implicitHeight
 
-            // MAIN
+            Behavior on implicitHeight {
+                NumberAnimation {
+                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                }
+            }
+
+            // ════════════════════════════════════════════════════════════════
+            // MAIN VIEW
+            // ════════════════════════════════════════════════════════════════
             Column {
                 id: mainCol
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Theme.s4
+                spacing: 12
                 enabled: root.view === "main"
                 opacity: root.view === "main" ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3FastEffectsMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastEffectsBezier
+                    }
+                }
                 transform: Translate {
-                    x: root.view === "main" ? 0 : -root.slide
-                    Behavior on x { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                    x: root.view === "main" ? 0 : -root.slideOffset
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                        }
+                    }
                 }
 
-                // toggle-tile grid, all driven by Config (columns, which tiles, their order
-                // and size, all editable in Settings). Each tile's BEHAVIOUR is keyed by
-                // `key` here; what EXISTS and the defaults live in Config.ccRegistry. Adding
-                // a tile means one registry entry plus one case in each branch below.
+                // 2A. Expressive Morphing Pill Toggle Grid
                 GridLayout {
                     id: grid
                     width: parent.width
                     columns: Math.max(1, Config.ccColumns)
-                    columnSpacing: Theme.s3
-                    rowSpacing: Theme.s3
+                    columnSpacing: 10
+                    rowSpacing: 10
 
                     Repeater {
                         model: Config.ccVisibleTiles
@@ -192,25 +371,26 @@ Item {
                             Layout.columnSpan: Math.min(modelData.span, grid.columns)
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            label: modelData.label
-                            icon: key === "audio" ? "volume"
+                            label: key === "peace" ? "Do Not Disturb"
+                                 : (key === "wifi" && !Network.isWifi && Network.connected ? "Ethernet" : modelData.label)
+                            icon: key === "wifi" ? "wifi"
+                                : key === "audio" ? (Audio.muted ? "volumeMuted" : "volume")
                                 : key === "bluetooth" ? "bluetooth"
                                 : key === "display" ? "display"
                                 : key === "peace" ? "dnd"
                                 : key === "nightlight" ? "night" : ""
-                            iconSource: key === "wifi" ? wifiIconComp : null
                             hasMenu: key === "wifi" || key === "audio" || key === "bluetooth" || key === "display"
-                            on: key === "wifi" ? Network.wifiEnabled
+                            on: key === "wifi" ? (Network.connected || Network.wifiEnabled)
                               : key === "audio" ? !Audio.muted
                               : key === "bluetooth" ? Bluetooth.enabled
                               : key === "peace" ? GlobalState.dnd
                               : key === "nightlight" ? NightLight.enabled : false
-                            sublabel: key === "wifi" ? (Network.wifiEnabled ? Network.label : "Off")
-                                : key === "audio" ? (Audio.nodeLabel(Audio.sink) || "Output")
+                            sublabel: key === "wifi" ? (Network.connected ? Network.label : (Network.wifiEnabled ? "On" : "Off"))
+                                : key === "audio" ? (Audio.muted ? "Muted" : (Audio.nodeLabel(Audio.sink) || "Output"))
                                 : key === "bluetooth" ? (Bluetooth.enabled ? (Bluetooth.hasConnection ? Bluetooth.label : "On") : "Off")
-                                : key === "display" ? (Display.current ? ("Scale " + Display.fmtScale(Display.current.scale) + "×") : "Scale")
-                                : key === "peace" ? (GlobalState.dnd ? "On" : "Off")
-                                : key === "nightlight" ? (NightLight.enabled ? "On" : "Off") : ""
+                                : key === "display" ? (Display.current ? `${Display.fmtScale(Display.current.scale)}× scale` : "Monitors")
+                                : key === "peace" ? (GlobalState.dnd ? "Silent" : "Off")
+                                : key === "nightlight" ? (NightLight.enabled ? `${Config.nightLightTemp}K` : "Off") : ""
                             onToggled: {
                                 if (key === "wifi") Network.toggleWifi();
                                 else if (key === "audio") Audio.toggleMute();
@@ -229,313 +409,661 @@ Item {
                     }
                 }
 
-                // the fat sliders
-                CcSlider { visible: Config.ccSliders; width: parent.width; icon: "volume"; from: 0; to: 1; value: Audio.volume; onMoved: Audio.setVolume(value) }
-                CcSlider { visible: Config.ccSliders; width: parent.width; icon: "brightness"; from: 0; to: 100; value: root.brightnessMon ? root.brightnessMon.percentage : 0; onMoved: if (root.brightnessMon) root.brightnessMon.setBrightness(value) }
-
-                // Now playing (MPRIS): Android-16 media card with the art as the backdrop
-                Column {
+                // 2B. Grouped M3X Split-Track Sliders Card (m3SurfaceContainerLow, 24px radius)
+                Rectangle {
+                    visible: Config.ccSliders
                     width: parent.width
-                    spacing: Theme.s2
-                    visible: Config.ccMedia && Media.hasPlayer
+                    height: slidersInner.implicitHeight + 24
+                    radius: 24
+                    color: Theme.m3SurfaceContainerLow
 
-                    Rectangle {
-                        id: mcard
-                        width: parent.width
-                        height: Config.ccMediaHeight
-                        radius: Theme.rXl
-                        clip: true
-                        color: Theme.surfaceOverlay
+                    Column {
+                        id: slidersInner
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 10
 
-                        readonly property var p: Media.player
-                        readonly property bool hasArt: mart.status === Image.Ready
-                        readonly property color ink: hasArt ? "#f6f6f6" : Theme.inkPrimary
-                        readonly property color ink2: hasArt ? Qt.rgba(0.96, 0.96, 0.96, 0.72) : Theme.inkDim
-                        property real ratio: 0
-                        function refresh() { ratio = (p && p.length > 0) ? Math.max(0, Math.min(1, p.position / p.length)) : 0; }
-                        onVisibleChanged: refresh()
-                        Timer { interval: 1000; repeat: true; running: mcard.visible && mcard.p && mcard.p.isPlaying; onTriggered: mcard.refresh() }
-
-                        // album art background. Two passes so the BLURRED art is what ends up
-                        // rounded: (1) blur the raw image into an offscreen texture, then (2) mask
-                        // that blurred texture down to the card's rounded corners. Doing blur+mask
-                        // in one MultiEffect left the art square, 'cause clip:true only clips the
-                        // bounding RECT, not the rounded shape. Found that out the annoying way.
-                        Image { id: mart; anchors.fill: parent; source: mcard.p ? (mcard.p.trackArtUrl || "") : ""; fillMode: Image.PreserveAspectCrop; cache: true; asynchronous: true; visible: false; layer.enabled: true }
-                        MultiEffect { id: martBlur; anchors.fill: parent; source: mart; blurEnabled: true; blur: 0.7; blurMax: 48; autoPaddingEnabled: false; visible: false; layer.enabled: true }
-                        Rectangle { id: martMask; anchors.fill: parent; radius: mcard.radius; visible: false; layer.enabled: true }
-                        MultiEffect { anchors.fill: parent; source: martBlur; maskSource: martMask; maskEnabled: true; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0; visible: mcard.hasArt }
-                        Rectangle { anchors.fill: parent; radius: mcard.radius; visible: mcard.hasArt; color: Qt.rgba(0, 0, 0, 0.5) }
-
-                        // output device (up top)
-                        Row {
-                            id: outRow
-                            anchors.top: parent.top; anchors.left: parent.left; anchors.right: playBtn.left
-                            anchors.topMargin: Theme.s3; anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s3
-                            spacing: Theme.s2
-                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "volume"; size: Theme.fsCaption + 2; color: mcard.ink2 }
-                            StyledText { anchors.verticalCenter: parent.verticalCenter; width: outRow.width - 24; elide: Text.ElideRight; variant: "caption"; text: Audio.nodeLabel(Audio.sink) || "Now playing"; color: mcard.ink2 }
+                        CcSlider {
+                            width: parent.width
+                            icon: "volume"
+                            muted: Audio.muted
+                            trailingIcon: "tune"
+                            from: 0
+                            to: 1
+                            value: Audio.volume
+                            onMoved: val => Audio.setVolume(val)
+                            onIconClicked: Audio.toggleMute()
+                            onTrailingClicked: root.view = "audio"
                         }
 
-                        // play / pause
-                        Rectangle {
-                            id: playBtn
-                            anchors.right: parent.right; anchors.rightMargin: Theme.s4
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 56; height: 56; radius: 28
-                            color: mcard.hasArt ? Qt.rgba(0.96, 0.96, 0.96, 0.92) : Theme.accent
-                            Icon {
-                                anchors.centerIn: parent
-                                name: (mcard.p && mcard.p.isPlaying) ? "pause" : "play"
-                                size: Theme.iconSize + 4
-                                color: mcard.hasArt ? "#101010" : Theme.onAccent
-                            }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; enabled: mcard.p && mcard.p.canTogglePlaying; onClicked: if (mcard.p) mcard.p.togglePlaying() }
-                        }
-
-                        // title + artist
-                        Column {
-                            anchors.left: parent.left; anchors.leftMargin: Theme.s4
-                            anchors.right: playBtn.left; anchors.rightMargin: Theme.s3
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 2
-                            StyledText { width: parent.width; elide: Text.ElideRight; variant: "title"; text: mcard.p ? (mcard.p.trackTitle || "Unknown") : ""; color: mcard.ink }
-                            StyledText { width: parent.width; elide: Text.ElideRight; variant: "label"; text: mcard.p ? (mcard.p.trackArtist || "") : ""; color: mcard.ink2 }
-                        }
-
-                        // transport + progress (down at the bottom)
-                        Item {
-                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                            anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4; anchors.bottomMargin: Theme.s4
-                            height: 24
-                            Icon {
-                                id: prevB
-                                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                                name: "prev"; color: mcard.ink
-                                MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; enabled: mcard.p && mcard.p.canGoPrevious; onClicked: if (mcard.p) mcard.p.previous() }
-                            }
-                            Icon {
-                                id: nextB
-                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                name: "next"; color: mcard.ink
-                                MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; enabled: mcard.p && mcard.p.canGoNext; onClicked: if (mcard.p) mcard.p.next() }
-                            }
-                            Rectangle {
-                                anchors.left: prevB.right; anchors.right: nextB.left
-                                anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
-                                anchors.verticalCenter: parent.verticalCenter
-                                height: 6; radius: 3
-                                color: mcard.hasArt ? Qt.rgba(1, 1, 1, 0.3) : Theme.fillHigh
-                                Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: parent.width * mcard.ratio; radius: 3; color: mcard.hasArt ? "#f6f6f6" : Theme.accent }
+                        CcSlider {
+                            width: parent.width
+                            icon: "brightness"
+                            from: 0
+                            to: 100
+                            value: root.brightnessMon ? root.brightnessMon.percentage : 0
+                            onMoved: val => { if (root.brightnessMon) root.brightnessMon.setBrightness(val); }
+                            onIconClicked: {
+                                if (root.brightnessMon)
+                                    root.brightnessMon.setBrightness(root.brightnessMon.percentage > 50 ? 25 : 80);
                             }
                         }
                     }
                 }
 
-                // Notifications
-                Column {
+                // 2C. Dynamic Wallpaper-Tinted M3X Media Card (m3SecondaryContainer, pure opaque M3X)
+                Rectangle {
+                    id: mcard
+                    visible: Config.ccMedia && Media.hasPlayer
                     width: parent.width
-                    spacing: Theme.s2
-                    visible: Config.ccNotifications
+                    height: 112
+                    radius: Theme.m3CornerExtraLarge
+                    color: Theme.m3SecondaryContainer
+                    clip: true
 
-                    Rectangle { width: parent.width; height: 1; color: Theme.hairline }
+                    readonly property var p: Media.player
+                    readonly property bool isPlaying: Boolean(p && p.isPlaying)
+                    property real ratio: 0
+
+                    function refresh() {
+                        ratio = (p && p.length > 0) ? Math.max(0, Math.min(1, p.position / p.length)) : 0;
+                    }
+                    onVisibleChanged: refresh()
+                    Timer {
+                        interval: 1000
+                        repeat: true
+                        running: mcard.visible && mcard.isPlaying
+                        onTriggered: mcard.refresh()
+                    }
+
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3DefaultEffectsMs) } }
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 14
+
+                        // Album Art (16px m3CornerLarge rounded square)
+                        ClippingRectangle {
+                            width: 72
+                            height: 72
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: Theme.m3CornerLarge
+                            color: Theme.m3SurfaceContainerHighest
+
+                            Image {
+                                id: mart
+                                anchors.fill: parent
+                                source: mcard.p ? (mcard.p.trackArtUrl || "") : ""
+                                visible: source.toString() !== "" && status === Image.Ready
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: !mart.visible
+                                text: "music_note"
+                                color: Theme.m3OnSurfaceVariant
+                                font.family: Theme.m3FontIcon
+                                font.pixelSize: 28
+                                font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 24 })
+                            }
+                        }
+
+                        // Metadata + Audio Output Capsule
+                        Column {
+                            width: Math.max(0, parent.width - 72 - mControls.width - 28)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+
+                            Rectangle {
+                                height: 20
+                                width: Math.min(parent.width, outChipTxt.implicitWidth + 14)
+                                radius: 10
+                                color: Theme.m3TertiaryContainer
+
+                                Text {
+                                    id: outChipTxt
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width - 10, implicitWidth)
+                                    elide: Text.ElideRight
+                                    text: Audio.nodeLabel(Audio.sink) || "Now playing"
+                                    color: Theme.m3OnTertiaryContainer
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 10
+                                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                }
+                            }
+
+                            Text {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: mcard.p ? (mcard.p.trackTitle || "Unknown title") : ""
+                                color: Theme.m3OnSecondaryContainer
+                                font.family: Theme.m3FontSans
+                                font.pixelSize: 14
+                                font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                            }
+
+                            Text {
+                                visible: mcard.p !== null && (mcard.p.trackArtist || "") !== ""
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: mcard.p ? (mcard.p.trackArtist || "") : ""
+                                color: Theme.alpha(Theme.m3OnSecondaryContainer, 0.80)
+                                font.family: Theme.m3FontSans
+                                font.pixelSize: 12
+                                font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                            }
+                        }
+
+                        // Transport Controls + Morphing Circle -> Rounded-Square Play/Pause Button
+                        Row {
+                            id: mControls
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+
+                            Rectangle {
+                                width: 34
+                                height: 34
+                                radius: prevMa.pressed ? 9 : 17
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: prevHover.hovered
+                                    ? Theme.alpha(Theme.m3OnSecondaryContainer, Theme.m3StateHover)
+                                    : "transparent"
+                                HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "skip_previous"
+                                    color: Theme.m3OnSecondaryContainer
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 20
+                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                }
+                                MouseArea {
+                                    id: prevMa
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: Boolean(mcard.p && mcard.p.canGoPrevious)
+                                    onClicked: if (mcard.p) mcard.p.previous()
+                                }
+                            }
+
+                            // Signature M3X Morphing Play/Pause (22px circle paused -> 13px rounded square playing -> 10px squircle pressed)
+                            Rectangle {
+                                width: 44
+                                height: 44
+                                anchors.verticalCenter: parent.verticalCenter
+                                radius: playMa.pressed ? 10 : (mcard.isPlaying ? 13 : 22)
+                                color: Theme.m3Primary
+                                scale: playMa.pressed ? 0.92 : 1.0
+
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                                        easing.type: Easing.Bezier
+                                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                                    }
+                                }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                                        easing.type: Easing.Bezier
+                                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                                    }
+                                }
+
+                                HoverHandler { id: playHover; cursorShape: Qt.PointingHandCursor }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    color: Theme.m3OnPrimary
+                                    opacity: playMa.pressed ? Theme.m3StatePressed : (playHover.hovered ? Theme.m3StateHover : 0.0)
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: mcard.isPlaying ? "pause" : "play_arrow"
+                                    color: Theme.m3OnPrimary
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 24
+                                    font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 24 })
+                                }
+
+                                MouseArea {
+                                    id: playMa
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: Boolean(mcard.p && mcard.p.canTogglePlaying)
+                                    onClicked: if (mcard.p) mcard.p.togglePlaying()
+                                }
+                            }
+
+                            Rectangle {
+                                width: 34
+                                height: 34
+                                radius: nextMa.pressed ? 9 : 17
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: nextHover.hovered
+                                    ? Theme.alpha(Theme.m3OnSecondaryContainer, Theme.m3StateHover)
+                                    : "transparent"
+                                HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "skip_next"
+                                    color: Theme.m3OnSecondaryContainer
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 20
+                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                }
+                                MouseArea {
+                                    id: nextMa
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: Boolean(mcard.p && mcard.p.canGoNext)
+                                    onClicked: if (mcard.p) mcard.p.next()
+                                }
+                            }
+                        }
+                    }
+
+                    // Subtle bottom track progress bar
+                    Rectangle {
+                        visible: mcard.ratio > 0
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 3
+                        color: Theme.alpha(Theme.m3OnSecondaryContainer, 0.16)
+
+                        Rectangle {
+                            height: parent.height
+                            width: parent.width * mcard.ratio
+                            color: Theme.m3Primary
+                        }
+                    }
+                }
+
+                // 2D. Expressive Grouped Notification Feed
+                Column {
+                    visible: Config.ccNotifications
+                    width: parent.width
+                    spacing: 8
 
                     Item {
                         width: parent.width
-                        height: 18
-                        StyledText {
-                            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                            variant: "caption"; text: "Notifications"; color: Theme.inkDim
+                        height: 26
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Notifications.list.length > 0
+                                ? `Notifications (${Notifications.list.length})`
+                                : "Notifications"
+                            color: Theme.m3OnSurfaceVariant
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 12
+                            font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
                         }
-                        StyledText {
-                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+
+                        Rectangle {
                             visible: Notifications.list.length > 0
-                            variant: "caption"; text: "Clear all"; color: Theme.accent
-                            MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: Notifications.clearAll() }
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: 26
+                            width: clrTxt.implicitWidth + 18
+                            radius: clrMa.pressed ? 8 : 13
+                            color: Theme.m3SecondaryContainer
+
+                            Behavior on radius {
+                                NumberAnimation {
+                                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                                    easing.type: Easing.Bezier
+                                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                                }
+                            }
+
+                            Text {
+                                id: clrTxt
+                                anchors.centerIn: parent
+                                text: "Clear all"
+                                color: Theme.m3OnSecondaryContainer
+                                font.family: Theme.m3FontSans
+                                font.pixelSize: 11
+                                font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                            }
+
+                            MouseArea {
+                                id: clrMa
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Notifications.clearAll()
+                            }
                         }
                     }
-                    StyledText {
+
+                    Rectangle {
                         visible: Notifications.list.length === 0
-                        variant: "label"; text: "No notifications"; color: Theme.inkDim
+                        width: parent.width
+                        height: 48
+                        radius: 20
+                        color: Theme.m3SurfaceContainerLow
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: GlobalState.dnd ? "Do Not Disturb active" : "All caught up"
+                            color: Theme.m3OnSurfaceVariant
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 12
+                            font.variableAxes: ({ "wght": 500, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                        }
                     }
+
                     ListView {
                         visible: Notifications.list.length > 0
                         width: parent.width
                         height: Math.min(contentHeight, Config.notifHistoryHeight)
                         clip: true
-                        spacing: Theme.s1
+                        spacing: 3
                         model: Notifications.list
                         boundsBehavior: Flickable.StopAtBounds
+
                         delegate: Rectangle {
                             id: hrow
                             required property var modelData
+                            required property int index
+
+                            readonly property bool isFirst: index === 0
+                            readonly property bool isLast: index === Notifications.list.length - 1
+                            readonly property string resolvedAppIcon: (modelData.appIcon || "") !== ""
+                                ? Quickshell.iconPath(modelData.appIcon, true)
+                                : ""
+
                             width: ListView.view.width
-                            height: hcol.implicitHeight + Theme.s3 * 2
-                            radius: Theme.rLg
-                            color: Theme.fillLow
+                            height: hcol.implicitHeight + 22
+                            color: Theme.m3SurfaceContainerHigh
+                            topLeftRadius: isFirst ? 20 : 4
+                            topRightRadius: isFirst ? 20 : 4
+                            bottomLeftRadius: isLast ? 20 : 4
+                            bottomRightRadius: isLast ? 20 : 4
 
-                            readonly property string nIcon: modelData.appIcon
-                                ? Quickshell.iconPath(modelData.appIcon, "dialog-information")
-                                : (modelData.image || "")
-
-                            // app icon, circular
                             Rectangle {
                                 id: nbadge
-                                anchors.left: parent.left; anchors.top: parent.top
-                                anchors.leftMargin: Theme.s3; anchors.topMargin: Theme.s3
-                                width: 32; height: 32; radius: 16
-                                color: hrow.nIcon !== "" ? Theme.fillHigh : Theme.alpha(Theme.accent, 0.18)
-                                clip: true
-                                Image {
-                                    anchors.fill: parent; anchors.margins: 5
-                                    source: hrow.nIcon; visible: source != ""
-                                    sourceSize.width: 24; sourceSize.height: 24
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                }
-                                StyledText {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.leftMargin: 12
+                                anchors.topMargin: 11
+                                width: 32
+                                height: 32
+                                radius: 11
+                                color: Theme.m3PrimaryContainer
+
+                                IconImage {
+                                    id: nImg
                                     anchors.centerIn: parent
-                                    visible: hrow.nIcon === ""
-                                    variant: "caption"
-                                    font.weight: Theme.wMedium
-                                    text: (hrow.modelData.appName || "?").charAt(0).toUpperCase()
-                                    color: Theme.accent
+                                    width: 18
+                                    height: 18
+                                    mipmap: true
+                                    visible: hrow.resolvedAppIcon !== "" && status === Image.Ready
+                                    source: hrow.resolvedAppIcon
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !nImg.visible
+                                    text: "notifications"
+                                    color: Theme.m3OnPrimaryContainer
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 16
+                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
                                 }
                             }
+
                             Column {
                                 id: hcol
-                                anchors.left: nbadge.right; anchors.leftMargin: Theme.s3
-                                anchors.right: hclose.left; anchors.rightMargin: Theme.s2
-                                anchors.top: parent.top; anchors.topMargin: Theme.s3
-                                spacing: 1
-                                StyledText {
-                                    width: parent.width; elide: Text.ElideRight
-                                    variant: "caption"; visible: text !== ""
+                                anchors.left: nbadge.right
+                                anchors.leftMargin: 10
+                                anchors.right: hclose.left
+                                anchors.rightMargin: 8
+                                anchors.top: parent.top
+                                anchors.topMargin: 10
+                                spacing: 2
+
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    visible: text !== ""
                                     text: hrow.modelData.appName || ""
-                                    color: Theme.inkDim
+                                    color: Theme.m3Primary
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 11
+                                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
                                 }
-                                StyledText {
-                                    width: parent.width; elide: Text.ElideRight
-                                    variant: "label"; font.weight: Theme.wMedium
-                                    text: hrow.modelData.summary || ""
-                                    color: Theme.inkPrimary
+
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: hrow.modelData.summary || "Notification"
+                                    color: Theme.m3OnSurface
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 13
+                                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
                                 }
-                                StyledText {
+
+                                Text {
                                     width: parent.width
                                     visible: (hrow.modelData.body || "") !== ""
                                     elide: Text.ElideRight
-                                    variant: "caption"
-                                    text: hrow.modelData.body
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
                                     textFormat: Text.PlainText
-                                    color: Theme.inkDim
+                                    text: String(hrow.modelData.body || "").replace(/<[^>]*>/g, "")
+                                    color: Theme.m3OnSurfaceVariant
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 12
+                                    font.variableAxes: ({ "wght": 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
                                 }
                             }
-                            StyledText {
+
+                            Rectangle {
                                 id: hclose
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                anchors.rightMargin: Theme.s3
-                                anchors.topMargin: Theme.s3
-                                text: "✕"
-                                color: Theme.inkDim
-                                MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: Notifications.dismiss(hrow.modelData) }
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 10
+                                width: 26
+                                height: 26
+                                radius: 13
+                                color: hcloseHover.hovered ? Theme.alpha(Theme.m3OnSurface, Theme.m3StateHover) : "transparent"
+                                HoverHandler { id: hcloseHover; cursorShape: Qt.PointingHandCursor }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "close"
+                                    color: Theme.m3OnSurfaceVariant
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 15
+                                    font.variableAxes: ({ "FILL": 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Notifications.dismiss(hrow.modelData)
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // WI-FI
+            // ════════════════════════════════════════════════════════════════
+            // WI-FI SUB-VIEW
+            // ════════════════════════════════════════════════════════════════
             Column {
                 id: wifiCol
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Theme.s2
+                spacing: 8
                 enabled: root.view === "wifi"
                 opacity: root.view === "wifi" ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
+
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                 transform: Translate {
-                    x: root.view === "wifi" ? 0 : root.slide
-                    Behavior on x { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                    x: root.view === "wifi" ? 0 : root.slideOffset
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                        }
+                    }
                 }
 
                 ListView {
                     width: parent.width
-                    height: Math.min(contentHeight, 320)
+                    height: Math.min(contentHeight, 312)
                     clip: true
-                    spacing: Theme.s1
+                    spacing: 3
                     model: Network.wifiNetworks
                     boundsBehavior: Flickable.StopAtBounds
+
                     delegate: Rectangle {
                         id: wrow
                         required property var modelData
+                        required property int index
+
+                        readonly property bool connected: Boolean(modelData.connected)
+                        readonly property bool isFirst: index === 0
+                        readonly property bool isLast: index === Network.wifiNetworks.length - 1
+
                         width: ListView.view.width
-                        height: 40
-                        radius: Theme.rMd
-                        color: wrow.modelData.connected ? Theme.accent : Theme.fillLow
-                        StyledText {
-                            anchors.left: parent.left
-                            anchors.leftMargin: Theme.s3
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - sig.width - Theme.s4
-                            elide: Text.ElideRight
-                            variant: "label"
-                            text: (wrow.modelData.name && wrow.modelData.name !== "") ? wrow.modelData.name : "(hidden)"
-                            color: wrow.modelData.connected ? Theme.onAccent : Theme.inkPrimary
+                        height: 44
+                        color: connected
+                            ? Theme.m3SecondaryContainer
+                            : (wHover.hovered ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh)
+                        topLeftRadius: connected ? 22 : (isFirst ? 20 : 4)
+                        topRightRadius: connected ? 22 : (isFirst ? 20 : 4)
+                        bottomLeftRadius: connected ? 22 : (isLast ? 20 : 4)
+                        bottomRightRadius: connected ? 22 : (isLast ? 20 : 4)
+
+                        Behavior on topLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                        Behavior on topRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                        Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                        Behavior on bottomRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                        Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                        HoverHandler { id: wHover; cursorShape: Qt.PointingHandCursor }
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            spacing: 12
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "wifi"
+                                color: wrow.connected ? Theme.m3OnSecondaryContainer : Theme.m3OnSurfaceVariant
+                                font.family: Theme.m3FontIcon
+                                font.pixelSize: 18
+                                font.variableAxes: ({ "FILL": wrow.connected ? 1 : 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                            }
+
+                            Text {
+                                width: Math.max(0, parent.width - sigLbl.implicitWidth - 46)
+                                anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideRight
+                                text: (wrow.modelData.name && wrow.modelData.name !== "") ? wrow.modelData.name : "Hidden network"
+                                color: wrow.connected ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+                                font.family: Theme.m3FontSans
+                                font.pixelSize: 13
+                                font.variableAxes: ({ "wght": wrow.connected ? 600 : 500, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                            }
+
+                            Text {
+                                id: sigLbl
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: wrow.connected
+                                    ? `Connected · ${Math.round((wrow.modelData.signalStrength ?? 0) * 100)}%`
+                                    : `${wrow.modelData.known ? "Saved · " : ""}${Math.round((wrow.modelData.signalStrength ?? 0) * 100)}%`
+                                color: wrow.connected ? Theme.m3OnSecondaryContainer : Theme.m3OnSurfaceVariant
+                                font.family: Theme.m3FontSans
+                                font.pixelSize: 11
+                                font.features: ({ "tnum": 1 })
+                                font.variableAxes: ({ "wght": wrow.connected ? 600 : 400, "GRAD": Theme.m3OpticalGrad, "ROND": 0 })
+                            }
                         }
-                        StyledText {
-                            id: sig
-                            anchors.right: parent.right
-                            anchors.rightMargin: Theme.s3
-                            anchors.verticalCenter: parent.verticalCenter
-                            variant: "caption"
-                            text: (wrow.modelData.connected ? "✓ " : (wrow.modelData.known ? "★ " : "")) + Math.round((wrow.modelData.signalStrength ?? 0) * 100) + "%"
-                            color: wrow.modelData.connected ? Theme.onAccent : Theme.inkDim
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.wifiClicked(wrow.modelData)
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.wifiClicked(wrow.modelData) }
                     }
                 }
 
+                // WPA/PSK Password Stadium Pill
                 Rectangle {
                     visible: root.pskTarget !== null
                     width: parent.width
-                    height: 40
-                    radius: Theme.rMd
-                    color: Theme.fillLow
+                    height: 46
+                    radius: 23
+                    color: Theme.m3SurfaceContainerHighest
+                    border.width: 2
+                    border.color: Theme.m3Primary
+
                     TextInput {
                         id: pskField
                         anchors.left: parent.left
                         anchors.right: pskGo.left
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: Theme.s3
-                        anchors.rightMargin: Theme.s3
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 10
                         verticalAlignment: TextInput.AlignVCenter
                         echoMode: TextInput.Password
-                        color: Theme.inkPrimary
-                        font.family: Theme.fontBody
-                        font.pixelSize: Theme.fsLabel
+                        passwordCharacter: "•"
+                        color: Theme.m3OnSurface
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 13
                         clip: true
                         Keys.onEscapePressed: root.pskTarget = null
                         Keys.onReturnPressed: pskGoArea.doConnect()
                         Keys.onEnterPressed: pskGoArea.doConnect()
-                        StyledText {
+
+                        Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: pskField.text === ""
-                            variant: "label"
                             text: root.pskTarget ? `Password for ${root.pskTarget.name}` : ""
-                            color: Theme.inkFaint
+                            color: Theme.m3OnSurfaceVariant
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 13
                         }
                     }
+
                     Rectangle {
                         id: pskGo
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.rightMargin: 4
-                        width: 64; height: 30
-                        radius: Theme.rSm
-                        color: Theme.accent
-                        StyledText { anchors.centerIn: parent; variant: "caption"; text: "Connect"; color: Theme.onAccent }
+                        anchors.rightMargin: 6
+                        width: 78
+                        height: 34
+                        radius: 17
+                        color: Theme.m3Primary
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Connect"
+                            color: Theme.m3OnPrimary
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 12
+                            font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                        }
+
                         MouseArea {
                             id: pskGoArea
                             anchors.fill: parent
@@ -550,25 +1078,45 @@ Item {
                     }
                 }
 
-                StyledText {
+                Rectangle {
                     visible: Network.wifiNetworks.length === 0
-                    variant: "label"; text: Network.wifiEnabled ? "Scanning…" : "Wi-Fi is off"; color: Theme.inkDim
+                    width: parent.width
+                    height: 48
+                    radius: 20
+                    color: Theme.m3SurfaceContainerLow
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: Network.wifiEnabled ? "Scanning for networks…" : "Wi-Fi is turned off"
+                        color: Theme.m3OnSurfaceVariant
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 12
+                    }
                 }
             }
 
-            // BLUETOOTH
+            // ════════════════════════════════════════════════════════════════
+            // BLUETOOTH SUB-VIEW
+            // ════════════════════════════════════════════════════════════════
             Column {
                 id: btCol
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Theme.s1
+                spacing: 3
                 enabled: root.view === "bluetooth"
                 opacity: root.view === "bluetooth" ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
+
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                 transform: Translate {
-                    x: root.view === "bluetooth" ? 0 : root.slide
-                    Behavior on x { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                    x: root.view === "bluetooth" ? 0 : root.slideOffset
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                        }
+                    }
                 }
 
                 Repeater {
@@ -576,207 +1124,442 @@ Item {
                     delegate: Rectangle {
                         id: brow
                         required property var modelData
-                        width: parent.width
-                        height: 40
-                        radius: Theme.rMd
-                        color: brow.modelData.connected ? Theme.accent : Theme.fillLow
-                        StyledText {
-                            anchors.left: parent.left
-                            anchors.leftMargin: Theme.s3
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - bstate.width - Theme.s4
-                            elide: Text.ElideRight
-                            variant: "label"
-                            text: brow.modelData.deviceName || brow.modelData.name || brow.modelData.address
-                            color: brow.modelData.connected ? Theme.onAccent : Theme.inkPrimary
+                        required property int index
+
+                        readonly property bool connected: Boolean(modelData.connected)
+                        readonly property bool isFirst: index === 0
+                        readonly property bool isLast: index === Bluetooth.pairedDevices.length - 1
+
+                        width: btCol.width
+                        height: 44
+                        color: connected
+                            ? Theme.m3SecondaryContainer
+                            : (bHover.hovered ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh)
+                        topLeftRadius: connected ? 22 : (isFirst ? 20 : 4)
+                        topRightRadius: connected ? 22 : (isFirst ? 20 : 4)
+                        bottomLeftRadius: connected ? 22 : (isLast ? 20 : 4)
+                        bottomRightRadius: connected ? 22 : (isLast ? 20 : 4)
+
+                        Behavior on topLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                        Behavior on topRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                        Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                        Behavior on bottomRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+
+                        HoverHandler { id: bHover; cursorShape: Qt.PointingHandCursor }
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            spacing: 12
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: brow.connected ? "bluetooth_connected" : "bluetooth"
+                                color: brow.connected ? Theme.m3OnSecondaryContainer : Theme.m3OnSurfaceVariant
+                                font.family: Theme.m3FontIcon
+                                font.pixelSize: 18
+                                font.variableAxes: ({ "FILL": brow.connected ? 1 : 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                            }
+
+                            Text {
+                                width: Math.max(0, parent.width - bstate.implicitWidth - 46)
+                                anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideRight
+                                text: brow.modelData.deviceName || brow.modelData.name || brow.modelData.address
+                                color: brow.connected ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+                                font.family: Theme.m3FontSans
+                                font.pixelSize: 13
+                                font.variableAxes: ({ "wght": brow.connected ? 600 : 500, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                            }
+
+                            Text {
+                                id: bstate
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: brow.connected ? "Connected" : "Connect"
+                                color: brow.connected ? Theme.m3OnSecondaryContainer : Theme.m3Primary
+                                font.family: Theme.m3FontSans
+                                font.pixelSize: 11
+                                font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                            }
                         }
-                        StyledText {
-                            id: bstate
-                            anchors.right: parent.right
-                            anchors.rightMargin: Theme.s3
-                            anchors.verticalCenter: parent.verticalCenter
-                            variant: "caption"
-                            text: brow.modelData.connected ? "Disconnect" : "Connect"
-                            color: brow.modelData.connected ? Theme.onAccent : Theme.accent
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: brow.connected ? brow.modelData.disconnect() : brow.modelData.connect()
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: brow.modelData.connected ? brow.modelData.disconnect() : brow.modelData.connect() }
                     }
                 }
-                StyledText {
+
+                Rectangle {
                     visible: Bluetooth.pairedDevices.length === 0
-                    variant: "label"; text: Bluetooth.enabled ? "No paired devices" : "Bluetooth is off"; color: Theme.inkDim
+                    width: parent.width
+                    height: 48
+                    radius: 20
+                    color: Theme.m3SurfaceContainerLow
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: Bluetooth.enabled ? "No paired Bluetooth devices" : "Bluetooth is turned off"
+                        color: Theme.m3OnSurfaceVariant
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 12
+                    }
                 }
             }
 
-            // AUDIO
+            // ════════════════════════════════════════════════════════════════
+            // AUDIO SUB-VIEW
+            // ════════════════════════════════════════════════════════════════
             Column {
                 id: audioCol
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Theme.s3
+                spacing: 10
                 enabled: root.view === "audio"
                 opacity: root.view === "audio" ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
+
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                 transform: Translate {
-                    x: root.view === "audio" ? 0 : root.slide
-                    Behavior on x { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                    x: root.view === "audio" ? 0 : root.slideOffset
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                        }
+                    }
                 }
 
-                StyledText { variant: "caption"; text: "Output device"; color: Theme.inkDim }
+                Text {
+                    text: "Output Devices"
+                    color: Theme.m3Primary
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 12
+                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                }
+
                 Column {
                     width: parent.width
-                    spacing: Theme.s1
+                    spacing: 3
+
                     Repeater {
                         model: Audio.sinks
                         delegate: Rectangle {
                             id: orow
                             required property var modelData
+                            required property int index
+
                             readonly property bool current: modelData === Audio.sink
+                            readonly property bool isFirst: index === 0
+                            readonly property bool isLast: index === Audio.sinks.length - 1
+
                             width: parent.width
-                            height: 40
-                            radius: Theme.rMd
-                            color: current ? Theme.accent : Theme.fillLow
-                            StyledText {
-                                anchors.left: parent.left
-                                anchors.leftMargin: Theme.s3
-                                anchors.right: ocheck.left
-                                anchors.rightMargin: Theme.s2
-                                anchors.verticalCenter: parent.verticalCenter
-                                elide: Text.ElideRight
-                                variant: "label"
-                                text: Audio.nodeLabel(orow.modelData)
-                                color: orow.current ? Theme.onAccent : Theme.inkPrimary
+                            height: 42
+                            color: current
+                                ? Theme.m3SecondaryContainer
+                                : (oHover.hovered ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh)
+                            topLeftRadius: current ? 21 : (isFirst ? 20 : 4)
+                            topRightRadius: current ? 21 : (isFirst ? 20 : 4)
+                            bottomLeftRadius: current ? 21 : (isLast ? 20 : 4)
+                            bottomRightRadius: current ? 21 : (isLast ? 20 : 4)
+
+                            Behavior on topLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                            Behavior on topRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                            Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                            Behavior on bottomRightRadius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+
+                            HoverHandler { id: oHover; cursorShape: Qt.PointingHandCursor }
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: 14
+                                anchors.rightMargin: 14
+                                spacing: 10
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: orow.current ? "volume_up" : "speaker"
+                                    color: orow.current ? Theme.m3OnSecondaryContainer : Theme.m3OnSurfaceVariant
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 18
+                                    font.variableAxes: ({ "FILL": orow.current ? 1 : 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                }
+
+                                Text {
+                                    width: Math.max(0, parent.width - 54)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideRight
+                                    text: Audio.nodeLabel(orow.modelData)
+                                    color: orow.current ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 13
+                                    font.variableAxes: ({ "wght": orow.current ? 600 : 500, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                }
+
+                                Text {
+                                    visible: orow.current
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "check"
+                                    color: Theme.m3OnSecondaryContainer
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 17
+                                    font.variableAxes: ({ "FILL": 1, "wght": 700, "GRAD": 0, "opsz": 20 })
+                                }
                             }
-                            StyledText {
-                                id: ocheck
-                                anchors.right: parent.right
-                                anchors.rightMargin: Theme.s3
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: orow.current ? "✓" : ""
-                                color: Theme.onAccent
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Audio.setSink(orow.modelData)
                             }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Audio.setSink(orow.modelData) }
                         }
                     }
                 }
-                CcSlider { width: parent.width; icon: "volume"; from: 0; to: 1; value: Audio.volume; onMoved: Audio.setVolume(value) }
 
-                Rectangle { width: parent.width; height: 1; color: Theme.hairline }
+                CcSlider {
+                    width: parent.width
+                    icon: "volume"
+                    muted: Audio.muted
+                    from: 0
+                    to: 1
+                    value: Audio.volume
+                    onMoved: val => Audio.setVolume(val)
+                    onIconClicked: Audio.toggleMute()
+                }
 
-                StyledText { variant: "caption"; text: "Input device"; color: Theme.inkDim }
+                Text {
+                    text: "Input Devices"
+                    color: Theme.m3Primary
+                    font.family: Theme.m3FontSans
+                    font.pixelSize: 12
+                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                }
+
                 Column {
                     width: parent.width
-                    spacing: Theme.s1
+                    spacing: 3
+
                     Repeater {
                         model: Audio.sources
                         delegate: Rectangle {
                             id: irow
                             required property var modelData
+                            required property int index
+
                             readonly property bool current: modelData === Audio.source
+                            readonly property bool isFirst: index === 0
+                            readonly property bool isLast: index === Audio.sources.length - 1
+
                             width: parent.width
-                            height: 40
-                            radius: Theme.rMd
-                            color: current ? Theme.accent : Theme.fillLow
-                            StyledText {
-                                anchors.left: parent.left
-                                anchors.leftMargin: Theme.s3
-                                anchors.right: icheck.left
-                                anchors.rightMargin: Theme.s2
-                                anchors.verticalCenter: parent.verticalCenter
-                                elide: Text.ElideRight
-                                variant: "label"
-                                text: Audio.nodeLabel(irow.modelData)
-                                color: irow.current ? Theme.onAccent : Theme.inkPrimary
+                            height: 42
+                            color: current
+                                ? Theme.m3SecondaryContainer
+                                : (iHover.hovered ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh)
+                            topLeftRadius: current ? 21 : (isFirst ? 20 : 4)
+                            topRightRadius: current ? 21 : (isFirst ? 20 : 4)
+                            bottomLeftRadius: current ? 21 : (isLast ? 20 : 4)
+                            bottomRightRadius: current ? 21 : (isLast ? 20 : 4)
+
+                            HoverHandler { id: iHover; cursorShape: Qt.PointingHandCursor }
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: 14
+                                anchors.rightMargin: 14
+                                spacing: 10
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "mic"
+                                    color: irow.current ? Theme.m3OnSecondaryContainer : Theme.m3OnSurfaceVariant
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 18
+                                    font.variableAxes: ({ "FILL": irow.current ? 1 : 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                }
+
+                                Text {
+                                    width: Math.max(0, parent.width - 54)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideRight
+                                    text: Audio.nodeLabel(irow.modelData)
+                                    color: irow.current ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 13
+                                    font.variableAxes: ({ "wght": irow.current ? 600 : 500, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                }
+
+                                Text {
+                                    visible: irow.current
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "check"
+                                    color: Theme.m3OnSecondaryContainer
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 17
+                                    font.variableAxes: ({ "FILL": 1, "wght": 700, "GRAD": 0, "opsz": 20 })
+                                }
                             }
-                            StyledText {
-                                id: icheck
-                                anchors.right: parent.right
-                                anchors.rightMargin: Theme.s3
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: irow.current ? "✓" : ""
-                                color: Theme.onAccent
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Audio.setSource(irow.modelData)
                             }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Audio.setSource(irow.modelData) }
                         }
                     }
-                    StyledText {
-                        visible: Audio.sources.length === 0
-                        variant: "label"; text: "No input devices"; color: Theme.inkDim
-                    }
                 }
-                CcSlider { width: parent.width; icon: "mic"; from: 0; to: 1; value: Audio.sourceVolume; onMoved: Audio.setSourceVolume(value) }
+
+                CcSlider {
+                    width: parent.width
+                    icon: "mic"
+                    from: 0
+                    to: 1
+                    value: Audio.sourceVolume
+                    onMoved: val => Audio.setSourceVolume(val)
+                }
             }
 
-            // DISPLAY
+            // ════════════════════════════════════════════════════════════════
+            // DISPLAY SUB-VIEW (AOC & HP Scale Chips)
+            // ════════════════════════════════════════════════════════════════
             Column {
                 id: displayCol
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Theme.s4
+                spacing: 10
                 enabled: root.view === "display"
                 opacity: root.view === "display" ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.dEffects); easing.type: Easing.Bezier; easing.bezierCurve: Theme.effectsBezier } }
+
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                 transform: Translate {
-                    x: root.view === "display" ? 0 : root.slide
-                    Behavior on x { NumberAnimation { duration: Theme.dur(Theme.dSpring); easing.type: Easing.Bezier; easing.bezierCurve: Theme.springBezier } }
+                    x: root.view === "display" ? 0 : root.slideOffset
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                        }
+                    }
                 }
 
-                // one group per monitor: a header plus a row of scale chips (current one's accent)
                 Repeater {
                     model: Display.monitors
-                    delegate: Column {
-                        id: monGroup
+                    delegate: Rectangle {
+                        id: monCard
                         required property var modelData
                         readonly property var mon: modelData
-                        width: parent ? parent.width : 0
-                        spacing: Theme.s2
 
-                        StyledText {
-                            variant: "caption"
-                            text: monGroup.mon.name + "  ·  " + monGroup.mon.width + "×" + monGroup.mon.height
-                                + (monGroup.mon.focused ? "  ·  focused" : "")
-                            color: Theme.inkDim
-                        }
+                        width: displayCol.width
+                        height: monInner.implicitHeight + 28
+                        radius: 22
+                        color: Theme.m3SurfaceContainerLow
 
-                        // SCALE, the primary control here. Chips wrap to fit the panel width.
-                        Flow {
-                            width: parent.width
-                            spacing: Theme.s2
-                            Repeater {
-                                model: Display.scaleOptions
-                                delegate: Rectangle {
-                                    id: chip
-                                    required property var modelData      // a scale number
-                                    readonly property bool current: Math.abs(modelData - monGroup.mon.scale) < 0.01
-                                    width: chipText.implicitWidth + Theme.s4 * 2
-                                    height: 44
-                                    radius: Theme.rMd
-                                    color: current ? Theme.accent : Theme.fillLow
-                                    opacity: Display.busy ? 0.5 : 1
-                                    StyledText {
-                                        id: chipText
+                        Column {
+                            id: monInner
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 10
+
+                            Row {
+                                spacing: 8
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "desktop_windows"
+                                    color: Theme.m3Primary
+                                    font.family: Theme.m3FontIcon
+                                    font.pixelSize: 18
+                                    font.variableAxes: ({ "FILL": monCard.mon.focused ? 1 : 0, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: `${monCard.mon.name}  ·  ${monCard.mon.width}×${monCard.mon.height}`
+                                    color: Theme.m3OnSurface
+                                    font.family: Theme.m3FontSans
+                                    font.pixelSize: 13
+                                    font.features: ({ "tnum": 1 })
+                                    font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                }
+
+                                Rectangle {
+                                    visible: Boolean(monCard.mon.focused)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    height: 20
+                                    width: focTxt.implicitWidth + 14
+                                    radius: 10
+                                    color: Theme.m3SecondaryContainer
+
+                                    Text {
+                                        id: focTxt
                                         anchors.centerIn: parent
-                                        variant: "label"
-                                        font.weight: Theme.wMedium
-                                        text: Display.fmtScale(chip.modelData) + "×"
-                                        color: chip.current ? Theme.onAccent : Theme.inkPrimary
+                                        text: "Focused"
+                                        color: Theme.m3OnSecondaryContainer
+                                        font.family: Theme.m3FontSans
+                                        font.pixelSize: 10
+                                        font.variableAxes: ({ "wght": 600, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
                                     }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        enabled: !Display.busy && !chip.current
-                                        onClicked: Display.setScale(monGroup.mon.name, chip.modelData)
+                                }
+                            }
+
+                            Flow {
+                                width: parent.width
+                                spacing: 8
+
+                                Repeater {
+                                    model: Display.scaleOptions
+                                    delegate: Rectangle {
+                                        id: chip
+                                        required property var modelData
+                                        readonly property bool current: Math.abs(modelData - monCard.mon.scale) < 0.01
+
+                                        width: chipText.implicitWidth + 28
+                                        height: 38
+                                        radius: chipMa.pressed ? 10 : (current ? 19 : 12)
+                                        color: current
+                                            ? Theme.m3Primary
+                                            : (chipHover.hovered ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh)
+                                        opacity: Display.busy ? 0.5 : 1.0
+
+                                        Behavior on radius {
+                                            NumberAnimation {
+                                                duration: Theme.dur(Theme.m3FastSpatialMs)
+                                                easing.type: Easing.Bezier
+                                                easing.bezierCurve: Theme.m3FastSpatialBezier
+                                            }
+                                        }
+                                        Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                                        HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
+
+                                        Text {
+                                            id: chipText
+                                            anchors.centerIn: parent
+                                            text: `${Display.fmtScale(chip.modelData)}×`
+                                            color: chip.current ? Theme.m3OnPrimary : Theme.m3OnSurface
+                                            font.family: Theme.m3FontSans
+                                            font.pixelSize: 13
+                                            font.features: ({ "tnum": 1 })
+                                            font.variableAxes: ({ "wght": chip.current ? 600 : 500, "GRAD": Theme.m3OpticalGrad, "ROND": 100 })
+                                        }
+
+                                        MouseArea {
+                                            id: chipMa
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            enabled: !Display.busy && !chip.current
+                                            onClicked: Display.setScale(monCard.mon.name, chip.modelData)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                StyledText {
-                    visible: Display.monitors.length === 0
-                    variant: "label"; text: "No displays detected"; color: Theme.inkDim
                 }
             }
         }

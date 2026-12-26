@@ -308,11 +308,12 @@ PanelWindow {
                 autoPaddingEnabled: true
             }
             ShapePath {
-                fillColor: "black"
+                fillColor: bar.ccWanted ? Theme.m3SurfaceContainer : "#000000"
+                Behavior on fillColor { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                 // hairline on the floating island only: flush against the screen edge it'd
                 // read as a 1px strip holding the bar off the top. Fades out as it goes flush.
-                strokeColor: Theme.hairline
-                strokeWidth: (1 - bar.flushT)
+                strokeColor: bar.ccWanted ? Theme.alpha(Theme.m3OutlineVariant, 0.36) : Theme.hairline
+                strokeWidth: bar.ccWanted ? 1 : (1 - bar.flushT)
                 PathSvg {
                     path: bar.notchPath(notch.width, notch.height + notchFill.over,
                                         bar.notchTopR, bar.notchBR, bar.notchFlareEff)
@@ -971,9 +972,9 @@ PanelWindow {
             id: morphFill
             anchors.fill: parent
             radius: Theme.rIslandOpen
-            color: Theme.base   // island body: solid black, like the notch fill
+            color: bar.ccWanted ? Theme.m3SurfaceContainer : Theme.base
             border.width: 1
-            border.color: Theme.hairline
+            border.color: bar.ccWanted ? Theme.alpha(Theme.m3OutlineVariant, 0.36) : Theme.hairline
             antialiasing: true
             visible: bar.barForm
             opacity: bar.morphWanted ? 1 : 0

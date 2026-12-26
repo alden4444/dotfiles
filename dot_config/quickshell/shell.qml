@@ -105,7 +105,7 @@ ShellRoot {
         repeat: false
         onTriggered: {
             const n = Apps.all.length;            // touch it to force enumeration
-            Quickshell.iconPath("application-x-executable"); // warm the icon theme
+            Quickshell.iconPath("system-file-manager", true); // warm the icon theme without missing-icon warning
         }
     }
 

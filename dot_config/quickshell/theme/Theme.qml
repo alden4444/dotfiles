@@ -247,4 +247,221 @@ Singleton {
     readonly property int radius: rSm
     readonly property string fontFamily: fontBody
     readonly property int animDuration: dFast
+
+    // ── Official Material 3 Expressive (M3X) Live Token Pipeline ─────────────
+    // Synced directly from ~/.local/state/quickshell/user/generated/m3x-tokens.json
+    property bool m3IsDark: true
+    property color m3Surface: "#131313"
+    property color m3SurfaceDim: "#131313"
+    property color m3SurfaceBright: "#393939"
+    property color m3SurfaceContainerLowest: "#0e0e0e"
+    property color m3SurfaceContainerLow: "#1b1b1b"
+    property color m3SurfaceContainer: "#1f1f1f"
+    property color m3SurfaceContainerHigh: "#2a2a2a"
+    property color m3SurfaceContainerHighest: "#353535"
+    property color m3SurfaceVariant: "#474747"
+    property color m3OnSurface: "#e2e2e2"
+    property color m3OnSurfaceVariant: "#c6c6c6"
+    property color m3Outline: "#919191"
+    property color m3OutlineVariant: "#474747"
+
+    property color m3Primary: "#ffffff"
+    property color m3OnPrimary: "#1b1b1b"
+    property color m3PrimaryContainer: "#d4d4d4"
+    property color m3OnPrimaryContainer: "#000000"
+    property color m3PrimaryFixed: "#e2e2e2"
+    property color m3PrimaryFixedDim: "#c6c6c6"
+
+    property color m3Secondary: "#c6c6c6"
+    property color m3OnSecondary: "#1b1b1b"
+    property color m3SecondaryContainer: "#474747"
+    property color m3OnSecondaryContainer: "#e2e2e2"
+
+    property color m3Tertiary: "#e2e2e2"
+    property color m3OnTertiary: "#1b1b1b"
+    property color m3TertiaryContainer: "#919191"
+    property color m3OnTertiaryContainer: "#000000"
+
+    property color m3Error: "#ffb4ab"
+    property color m3OnError: "#690005"
+    property color m3ErrorContainer: "#93000a"
+    property color m3OnErrorContainer: "#ffdad6"
+
+    property color m3InverseSurface: "#e2e2e2"
+    property color m3InverseOnSurface: "#303030"
+    property color m3InversePrimary: "#5e5e5e"
+    property color m3Scrim: "#000000"
+
+    // Official M3 Expressive Shape Scale (dp/px)
+    property int m3CornerExtraSmall: 4
+    property int m3CornerSmall: 8
+    property int m3CornerMedium: 12
+    property int m3CornerLarge: 16
+    property int m3CornerLargeIncreased: 20
+    property int m3CornerExtraLarge: 28
+    property int m3CornerExtraLargeIncreased: 32
+    property int m3CornerFull: 9999
+
+    // Official M3 State Layer Opacities
+    property real m3StateHover: 0.08
+    property real m3StateFocus: 0.10
+    property real m3StatePressed: 0.10
+
+    // Official M3 Expressive Typography & Variable Icon Font
+    property string m3FontSans: "Google Sans Flex"
+    property string m3FontIcon: "Material Symbols Rounded"
+    readonly property int m3OpticalGrad: m3IsDark ? -25 : 0
+
+    // Official M3 Expressive Physics Springs (Analytical Damped Oscillator Splines)
+    property real m3FastSpatialDamping: 0.6
+    property real m3FastSpatialStiffness: 800
+    property real m3DefaultSpatialDamping: 0.8
+    property real m3DefaultSpatialStiffness: 380
+    property real m3SlowSpatialDamping: 0.8
+    property real m3SlowSpatialStiffness: 200
+    property real m3FastEffectsDamping: 1.0
+    property real m3FastEffectsStiffness: 3800
+    property real m3DefaultEffectsDamping: 1.0
+    property real m3DefaultEffectsStiffness: 1600
+
+    function _m3SpringMs(zeta, stiffness) {
+        const z = Math.max(0.4, Math.min(1.0, zeta));
+        const w0 = Math.sqrt(Math.max(1.0, stiffness));
+        return Math.round((6.907755 / (z * w0)) * 1000);
+    }
+
+    function _m3SpringSpline(zeta, stiffness) {
+        const n = 8;
+        const z = Math.max(0.4, Math.min(1.0, zeta));
+        const w0 = Math.sqrt(Math.max(1.0, stiffness));
+        const T = 6.907755 / (z * w0);
+        const w = w0 * T;
+        const under = z < 0.999;
+        const wd = under ? w * Math.sqrt(1 - z * z) : 0;
+        const k = under ? (z * w / wd) : 0;
+        function val(u) {
+            return under
+                ? 1 - Math.exp(-z * w * u) * (Math.cos(wd * u) + k * Math.sin(wd * u))
+                : 1 - (1 + w * u) * Math.exp(-w * u);
+        }
+        function slope(u) {
+            return under
+                ? (w * w / wd) * Math.exp(-z * w * u) * Math.sin(wd * u)
+                : w * w * u * Math.exp(-w * u);
+        }
+        const pts = [];
+        const h = 1 / n;
+        for (let i = 0; i < n; i++) {
+            const last = (i === n - 1);
+            const u0 = i * h;
+            const u1 = last ? 1 : (i + 1) * h;
+            const y0 = val(u0);
+            const y1 = last ? 1 : val(u1);
+            const s0 = slope(u0);
+            const s1 = last ? 0 : slope(u1);
+            pts.push(u0 + h / 3, y0 + s0 * h / 3, u1 - h / 3, y1 - s1 * h / 3, u1, y1);
+        }
+        return pts;
+    }
+
+    readonly property var m3FastSpatialBezier: _m3SpringSpline(m3FastSpatialDamping, m3FastSpatialStiffness)
+    readonly property int m3FastSpatialMs: _m3SpringMs(m3FastSpatialDamping, m3FastSpatialStiffness)
+    readonly property var m3DefaultSpatialBezier: _m3SpringSpline(m3DefaultSpatialDamping, m3DefaultSpatialStiffness)
+    readonly property int m3DefaultSpatialMs: _m3SpringMs(m3DefaultSpatialDamping, m3DefaultSpatialStiffness)
+    readonly property var m3SlowSpatialBezier: _m3SpringSpline(m3SlowSpatialDamping, m3SlowSpatialStiffness)
+    readonly property int m3SlowSpatialMs: _m3SpringMs(m3SlowSpatialDamping, m3SlowSpatialStiffness)
+    readonly property var m3FastEffectsBezier: _m3SpringSpline(m3FastEffectsDamping, m3FastEffectsStiffness)
+    readonly property int m3FastEffectsMs: _m3SpringMs(m3FastEffectsDamping, m3FastEffectsStiffness)
+    readonly property var m3DefaultEffectsBezier: _m3SpringSpline(m3DefaultEffectsDamping, m3DefaultEffectsStiffness)
+    readonly property int m3DefaultEffectsMs: _m3SpringMs(m3DefaultEffectsDamping, m3DefaultEffectsStiffness)
+
+    function _applyM3Tokens(raw) {
+        if (!raw) return;
+        let d = null;
+        try { d = JSON.parse(raw); } catch (e) { return; }
+        if (!d) return;
+        if (d.meta && d.meta.is_dark_mode !== undefined) root.m3IsDark = Boolean(d.meta.is_dark_mode);
+        const c = d.colors;
+        if (c) {
+            if (c.surface) root.m3Surface = c.surface;
+            if (c.surface_dim) root.m3SurfaceDim = c.surface_dim;
+            if (c.surface_bright) root.m3SurfaceBright = c.surface_bright;
+            if (c.surface_container_lowest) root.m3SurfaceContainerLowest = c.surface_container_lowest;
+            if (c.surface_container_low) root.m3SurfaceContainerLow = c.surface_container_low;
+            if (c.surface_container) root.m3SurfaceContainer = c.surface_container;
+            if (c.surface_container_high) root.m3SurfaceContainerHigh = c.surface_container_high;
+            if (c.surface_container_highest) root.m3SurfaceContainerHighest = c.surface_container_highest;
+            if (c.surface_variant) root.m3SurfaceVariant = c.surface_variant;
+            if (c.on_surface) root.m3OnSurface = c.on_surface;
+            if (c.on_surface_variant) root.m3OnSurfaceVariant = c.on_surface_variant;
+            if (c.outline) root.m3Outline = c.outline;
+            if (c.outline_variant) root.m3OutlineVariant = c.outline_variant;
+            if (c.primary) root.m3Primary = c.primary;
+            if (c.on_primary) root.m3OnPrimary = c.on_primary;
+            if (c.primary_container) root.m3PrimaryContainer = c.primary_container;
+            if (c.on_primary_container) root.m3OnPrimaryContainer = c.on_primary_container;
+            if (c.primary_fixed) root.m3PrimaryFixed = c.primary_fixed;
+            if (c.primary_fixed_dim) root.m3PrimaryFixedDim = c.primary_fixed_dim;
+            if (c.secondary) root.m3Secondary = c.secondary;
+            if (c.on_secondary) root.m3OnSecondary = c.on_secondary;
+            if (c.secondary_container) root.m3SecondaryContainer = c.secondary_container;
+            if (c.on_secondary_container) root.m3OnSecondaryContainer = c.on_secondary_container;
+            if (c.tertiary) root.m3Tertiary = c.tertiary;
+            if (c.on_tertiary) root.m3OnTertiary = c.on_tertiary;
+            if (c.tertiary_container) root.m3TertiaryContainer = c.tertiary_container;
+            if (c.on_tertiary_container) root.m3OnTertiaryContainer = c.on_tertiary_container;
+            if (c.error) root.m3Error = c.error;
+            if (c.on_error) root.m3OnError = c.on_error;
+            if (c.error_container) root.m3ErrorContainer = c.error_container;
+            if (c.on_error_container) root.m3OnErrorContainer = c.on_error_container;
+            if (c.inverse_surface) root.m3InverseSurface = c.inverse_surface;
+            if (c.inverse_on_surface) root.m3InverseOnSurface = c.inverse_on_surface;
+            if (c.inverse_primary) root.m3InversePrimary = c.inverse_primary;
+            if (c.scrim) root.m3Scrim = c.scrim;
+        }
+        const sh = d.shape;
+        if (sh) {
+            if (sh.corner_extra_small !== undefined) root.m3CornerExtraSmall = sh.corner_extra_small;
+            if (sh.corner_small !== undefined) root.m3CornerSmall = sh.corner_small;
+            if (sh.corner_medium !== undefined) root.m3CornerMedium = sh.corner_medium;
+            if (sh.corner_large !== undefined) root.m3CornerLarge = sh.corner_large;
+            if (sh.corner_large_increased !== undefined) root.m3CornerLargeIncreased = sh.corner_large_increased;
+            if (sh.corner_extra_large !== undefined) root.m3CornerExtraLarge = sh.corner_extra_large;
+            if (sh.corner_extra_large_increased !== undefined) root.m3CornerExtraLargeIncreased = sh.corner_extra_large_increased;
+            if (sh.corner_full !== undefined) root.m3CornerFull = sh.corner_full;
+        }
+        const ty = d.typography;
+        if (ty) {
+            if (ty.plain_family) root.m3FontSans = ty.plain_family;
+            if (ty.icon_family) root.m3FontIcon = ty.icon_family;
+        }
+        const mo = d.motion && d.motion.expressive;
+        if (mo) {
+            if (mo.fast_spatial) { root.m3FastSpatialDamping = mo.fast_spatial.damping; root.m3FastSpatialStiffness = mo.fast_spatial.stiffness; }
+            if (mo.default_spatial) { root.m3DefaultSpatialDamping = mo.default_spatial.damping; root.m3DefaultSpatialStiffness = mo.default_spatial.stiffness; }
+            if (mo.slow_spatial) { root.m3SlowSpatialDamping = mo.slow_spatial.damping; root.m3SlowSpatialStiffness = mo.slow_spatial.stiffness; }
+            if (mo.fast_effects) { root.m3FastEffectsDamping = mo.fast_effects.damping; root.m3FastEffectsStiffness = mo.fast_effects.stiffness; }
+            if (mo.default_effects) { root.m3DefaultEffectsDamping = mo.default_effects.damping; root.m3DefaultEffectsStiffness = mo.default_effects.stiffness; }
+        }
+        const st = d.state;
+        if (st) {
+            if (st.hover !== undefined) root.m3StateHover = st.hover;
+            if (st.focus !== undefined) root.m3StateFocus = st.focus;
+            if (st.pressed !== undefined) root.m3StatePressed = st.pressed;
+        }
+    }
+
+    FileView {
+        id: m3TokenFile
+        path: `${Quickshell.env("HOME")}/.local/state/quickshell/user/generated/m3x-tokens.json`
+        blockLoading: true
+        watchChanges: true
+        onLoaded: root._applyM3Tokens(m3TokenFile.text())
+        onFileChanged: {
+            m3TokenFile.reload();
+            root._applyM3Tokens(m3TokenFile.text());
+        }
+    }
+
+    Component.onCompleted: _applyM3Tokens(m3TokenFile.text())
 }
