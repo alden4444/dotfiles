@@ -3,11 +3,11 @@ return {
   { "nvim-tree/nvim-web-devicons", lazy = true },
   { "MunifTanjim/nui.nvim", lazy = true },
 
-  -- VIBRANT COLOR SCHEMES (Fixes monochrome editor issue)
+  -- VIBRANT COLOR SCHEMES (lazy-loaded fallbacks; m3x live theme owns startup highlights)
   {
     "catppuccin/nvim",
     name = "catppuccin",
-    priority = 1000,
+    lazy = true,
     opts = {
       flavour = "mocha",
       term_colors = true,

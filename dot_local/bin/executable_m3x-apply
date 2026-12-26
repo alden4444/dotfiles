@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Single wallpaper-driven Material 3 Expressive (M3X) desktop pipeline.
+
+Updates all targets together in one command:
+  1. Quickshell (live wallpaper crossfade in m3x + current profiles, m3x-tokens.json, M3Tokens.qml, bridge colors.json)
+  2. Hyprland 0.57.2 Lua (colors/m3x.lua, hyprland/colors.lua + live `hyprctl reload`)
+  3. Nautilus / GTK4 / libadwaita 1.10 & GTK3 (gtk.css, colors.css, settings.ini, gsettings color-scheme + accent-color)
+  4. Kitty (colors/m3x.conf + live `SIGUSR1` hot-reload)
+  5. Neovim (lua/m3x/palette.lua -> instant libuv fs-event hot-reload in all running instances)
+  6. Google Chrome (MV3 M3X theme manifest.json, GM3 policy seed, xdg-desktop-portal Dark/Light & GTK4 accent sync)
+  7. VSCodium & Antigravity IDE (via matugen post_hook)
+
+Usage:
+  m3x-apply [wallpaper_path] [--mode dark|light|auto] [--scheme auto|scheme-tonal-spot|...] [--no-reload]
+  set-wallpaper [wallpaper_path] [--mode dark|light|auto] [--scheme auto|scheme-tonal-spot|...]
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image
+from materialyoucolor.blend import Blend
+from materialyoucolor.hct import Hct
+from materialyoucolor.quantize import QuantizeCelebi
+from materialyoucolor.score.score import Score
+
+HOME = Path.home()
+MATUGEN_CFG = HOME / ".config/matugen/config.toml"
+M3X_SPEC = HOME / ".config/matugen/m3x-spec.json"
+QS_M3X_CFG = HOME / ".config/quickshell-profiles/m3x/config.json"
+QS_CURRENT_CFG = HOME / ".config/quickshell-profiles/current/config.json"
+QS_ACTIVE_CFG = HOME / ".config/quickshell/config.json"
+CURRENT_WALL = HOME / ".cache/current_wallpaper"
+CURRENT_MODE = HOME / ".cache/current_mode"
+GTK4_INI = HOME / ".config/gtk-4.0/settings.ini"
+GTK3_INI = HOME / ".config/gtk-3.0/settings.ini"
+CHROME_PREFS = HOME / ".config/google-chrome/Default/Preferences"
+
+SEMANTIC_SEEDS = {
+    "red":     0xFFEF5350,
+    "green":   0xFF4CAF50,
+    "yellow":  0xFFF9A825,
+    "blue":    0xFF42A5F5,
+    "magenta": 0xFFAB47BC,
+    "cyan":    0xFF26C6DA,
+    "orange":  0xFFFF8A50,
+}
+
+
+def argb_to_hex(argb: int) -> str:
+    return f"#{argb & 0xFFFFFF:06x}"
+
+
+def hct_hex(hue: float, chroma: float, tone: float) -> str:
+    return argb_to_hex(Hct.from_hct(hue, chroma, tone).to_int())
+
+
+def gnome_portal_accent(seed_argb: int, is_mono: bool) -> str:
+    """Map HCT seed hue/chroma to GNOME/libadwaita portal accent-color enum."""
+    if is_mono:
+        return "slate"
+    hct = Hct.from_int(seed_argb)
+    if hct.chroma < 10.0:
+        return "slate"
+    h = hct.hue % 360.0
+    if h < 22 or h >= 345:
+        return "red"
+    if h < 52:
+        return "orange"
+    if h < 95:
+        return "yellow"
+    if h < 162:
+        return "green"
+    if h < 208:
+        return "teal"
+    if h < 268:
+        return "blue"
+    if h < 312:
+        return "purple"
+    return "pink"
+
+
+def resolve_default_wallpaper() -> Path:
+    for cfg in (QS_ACTIVE_CFG, QS_M3X_CFG, QS_CURRENT_CFG):
+        if cfg.is_file():
+            try:
+                wp = json.loads(cfg.read_text(encoding="utf-8")).get("wallpaper", "")
+                if wp and Path(wp).is_file():
+                    return Path(wp)
+            except Exception:
+                pass
+    if CURRENT_WALL.is_file():
+        wp = CURRENT_WALL.read_text(encoding="utf-8").strip()
+        if wp and Path(wp).is_file():
+            return Path(wp)
+    raise SystemExit("error: no wallpaper argument provided and no active wallpaper found")
+
+
+def resolve_default_mode() -> str:
+    try:
+        out = subprocess.check_output(
+            ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip().strip("'\"")
+        if out == "prefer-light":
+            return "light"
+    except Exception:
+        pass
+    if CURRENT_MODE.is_file():
+        m = CURRENT_MODE.read_text(encoding="utf-8").strip()
+        if m in ("dark", "light"):
+            return m
+    return "dark"
+
+
+def inspect_wallpaper(image_path: Path) -> tuple[bool, int, str]:
+    with Image.open(image_path) as im:
+        im = im.convert("RGB")
+        im.thumbnail((128, 128), Image.Resampling.BILINEAR)
+        raw = im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()
+        pixels = list(raw)
+
+    chromas: list[float] = []
+    lum_sum = 0.0
+    argb_pixels: list[tuple[int, int, int, int]] = []
+    for r, g, b in pixels:
+        lum_sum += (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        argb = 0xFF000000 | (r << 16) | (g << 8) | b
+        argb_pixels.append((r, g, b, 255))
+        chromas.append(Hct.from_int(argb).chroma)
+
+    chromas.sort()
+    p98_chroma = chromas[int(len(chromas) * 0.98)] if chromas else 0.0
+    mean_lum = lum_sum / max(1, len(pixels))
+    auto_mode = "light" if mean_lum > 0.62 else "dark"
+
+    is_mono = p98_chroma < 6.0
+    if is_mono:
+        return True, 0xFF888888, auto_mode
+
+    quantized = QuantizeCelebi(argb_pixels, 128)
+    ranked = Score.score(quantized)
+    seed = ranked[0] if ranked else 0xFF6750A4
+    return False, seed, auto_mode
+
+
+def build_harmonized_semantics(seed_argb: int, harmonize: bool) -> dict[str, dict[str, str]]:
+    dark: dict[str, str] = {}
+    light: dict[str, str] = {}
+
+    for name, base_argb in SEMANTIC_SEEDS.items():
+        blended = Blend.harmonize(base_argb, seed_argb) if harmonize else base_argb
+        hct = Hct.from_int(blended)
+        c_dark = max(36.0, min(56.0, hct.chroma))
+        c_light = max(42.0, min(64.0, hct.chroma))
+        dark[name] = hct_hex(hct.hue, c_dark, 80.0)
+        dark[f"{name}_bright"] = hct_hex(hct.hue, c_dark * 0.85, 88.0)
+        light[name] = hct_hex(hct.hue, c_light, 40.0)
+        light[f"{name}_bright"] = hct_hex(hct.hue, c_light, 30.0)
+
+    for role, key in (("success", "green"), ("warning", "yellow")):
+        base_argb = SEMANTIC_SEEDS[key]
+        blended = Blend.harmonize(base_argb, seed_argb) if harmonize else base_argb
+        h = Hct.from_int(blended).hue
+        dark[role] = hct_hex(h, 40.0, 80.0)
+        dark[f"on_{role}"] = hct_hex(h, 40.0, 20.0)
+        dark[f"{role}_container"] = hct_hex(h, 40.0, 30.0)
+        dark[f"on_{role}_container"] = hct_hex(h, 40.0, 90.0)
+
+        light[role] = hct_hex(h, 44.0, 40.0)
+        light[f"on_{role}"] = hct_hex(h, 0.0, 100.0)
+        light[f"{role}_container"] = hct_hex(h, 36.0, 90.0)
+        light[f"on_{role}_container"] = hct_hex(h, 44.0, 10.0)
+
+    return {"dark": dark, "light": light}
+
+
+def sync_quickshell_wallpaper(wp: Path) -> None:
+    """Atomically update wallpaper path across m3x and current Quickshell configs so active shell crossfades."""
+    wp_str = str(wp)
+    CURRENT_WALL.parent.mkdir(parents=True, exist_ok=True)
+    CURRENT_WALL.write_text(wp_str, encoding="utf-8")
+
+    seen_real: set[Path] = set()
+    for cfg in (QS_M3X_CFG, QS_CURRENT_CFG):
+        if not cfg.is_file():
+            continue
+        real = cfg.resolve()
+        if real in seen_real:
+            continue
+        seen_real.add(real)
+        try:
+            data = json.loads(real.read_text(encoding="utf-8"))
+            if data.get("wallpaper") != wp_str:
+                data["wallpaper"] = wp_str
+                tmp = real.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
+                tmp.replace(real)
+        except Exception:
+            pass
+
+
+def sync_gtk_settings_ini(mode: str) -> None:
+    prefer_dark = "1" if mode != "light" else "0"
+    gtk3_theme = "adw-gtk3-dark" if mode != "light" else "adw-gtk3"
+
+    for ini_path, is_gtk3 in ((GTK4_INI, False), (GTK3_INI, True)):
+        if not ini_path.is_file():
+            continue
+        txt = ini_path.read_text(encoding="utf-8")
+        if "gtk-application-prefer-dark-theme=" in txt:
+            txt = re.sub(
+                r"gtk-application-prefer-dark-theme=\d+",
+                f"gtk-application-prefer-dark-theme={prefer_dark}",
+                txt,
+            )
+        else:
+            txt = txt.rstrip() + f"\ngtk-application-prefer-dark-theme={prefer_dark}\n"
+        if is_gtk3 and "gtk-theme-name=" in txt:
+            txt = re.sub(r"gtk-theme-name=.*", f"gtk-theme-name={gtk3_theme}", txt)
+        tmp = ini_path.with_suffix(".ini.tmp")
+        tmp.write_text(txt, encoding="utf-8")
+        tmp.replace(ini_path)
+
+
+def sync_chrome_preferences_if_closed() -> None:
+    """When Chrome is not running, ensure System Dark/Light follow + GTK4 M3 sync are enabled."""
+    if not CHROME_PREFS.is_file():
+        return
+    running = subprocess.run(
+        ["pgrep", "-x", "chrome"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    ).returncode == 0
+    if running:
+        return
+    try:
+        prefs = json.loads(CHROME_PREFS.read_text(encoding="utf-8"))
+        bt = prefs.setdefault("browser", {}).setdefault("theme", {})
+        # 0 = Follow System Dark/Light via xdg-desktop-portal
+        bt["color_scheme2"] = 0
+        et = prefs.setdefault("extensions", {}).setdefault("theme", {})
+        # Only enable GTK4 system_theme (1) if user has not pinned a custom unpacked theme extension
+        if not et.get("id"):
+            et["system_theme"] = 1
+        tmp = CHROME_PREFS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(prefs, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(CHROME_PREFS)
+    except Exception:
+        pass
+
+
+def reload_live_targets(mode: str, portal_accent: str) -> None:
+    # 1. Hyprland (reloads M3X borders, gaps, rounding, and motion curves; never touches Quickshell)
+    if shutil.which("hyprctl"):
+        subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    # 2. GTK4 / libadwaita (Nautilus) + xdg-desktop-portal (Google Chrome Dark/Light & GTK4 accent)
+    sync_gtk_settings_ini(mode)
+    sync_chrome_preferences_if_closed()
+
+    if shutil.which("gsettings"):
+        target = "prefer-light" if mode == "light" else "prefer-dark"
+        gtk3_theme = "adw-gtk3" if mode == "light" else "adw-gtk3-dark"
+        for cmd in (
+            ["gsettings", "set", "org.gnome.desktop.interface", "accent-color", portal_accent],
+            ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", target],
+            ["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", "Adwaita"],
+            ["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", gtk3_theme],
+        ):
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    # 3. Kitty: USR1 hot-reloads colours & padding cleanly across all open terminals
+    subprocess.run(["pkill", "-USR1", "kitty"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Material 3 Expressive unified desktop wallpaper & token pipeline")
+    ap.add_argument("wallpaper", nargs="?", default="", help="Path to wallpaper image (defaults to active wallpaper)")
+    ap.add_argument("-m", "--mode", default="", choices=("", "dark", "light", "auto"))
+    ap.add_argument(
+        "-t",
+        "--scheme",
+        default="auto",
+        choices=(
+            "auto",
+            "scheme-tonal-spot",
+            "scheme-expressive",
+            "scheme-vibrant",
+            "scheme-fidelity",
+            "scheme-neutral",
+            "scheme-monochrome",
+            "scheme-content",
+            "scheme-rainbow",
+            "scheme-fruit-salad",
+        ),
+    )
+    ap.add_argument("--contrast", type=float, default=0.0)
+    ap.add_argument("--no-reload", action="store_true", help="Render files without reloading live apps or changing wallpaper")
+    args = ap.parse_args()
+
+    matugen_bin = shutil.which("matugen") or str(HOME / ".local/bin/matugen")
+    if not Path(matugen_bin).is_file():
+        print("error: matugen binary not found", file=sys.stderr)
+        return 1
+
+    wp = Path(args.wallpaper).expanduser().resolve() if args.wallpaper else resolve_default_wallpaper()
+    if not wp.is_file():
+        print(f"error: wallpaper not found: {wp}", file=sys.stderr)
+        return 1
+
+    is_mono, seed_argb, auto_mode = inspect_wallpaper(wp)
+    mode = auto_mode if args.mode == "auto" else (args.mode or resolve_default_mode())
+    scheme = ("scheme-monochrome" if is_mono else "scheme-tonal-spot") if args.scheme == "auto" else args.scheme
+    portal_accent = gnome_portal_accent(seed_argb, is_mono)
+
+    spec = json.loads(M3X_SPEC.read_text(encoding="utf-8"))
+    merged = copy.deepcopy(spec)
+    merged["m3x"]["semantic"] = build_harmonized_semantics(seed_argb, harmonize=(not is_mono))
+
+    for out_dir in (
+        HOME / ".local/state/quickshell/user/generated/terminal",
+        HOME / ".local/state/quickshell/user/generated/wallpaper",
+        HOME / ".cache/quickshell",
+        HOME / ".config/hypr/colors",
+        HOME / ".config/hypr/hyprlock",
+        HOME / ".config/fuzzel",
+        HOME / ".config/kitty/colors",
+        HOME / ".config/nvim/lua/m3x",
+        HOME / ".config/matugen/generated/chrome-theme",
+    ):
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
+        json.dump(merged, tf)
+        runtime_json = tf.name
+
+    try:
+        cmd = [
+            matugen_bin,
+            "-c",
+            str(MATUGEN_CFG),
+            "--import-json",
+            runtime_json,
+            "image",
+            str(wp),
+            "-m",
+            mode,
+            "-t",
+            scheme,
+            "--contrast",
+            str(args.contrast),
+            "--fallback-color",
+            "#888888" if is_mono else "#6750a4",
+            "--source-color-index",
+            "0",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            sys.stderr.write(res.stderr or res.stdout)
+            return res.returncode
+    finally:
+        Path(runtime_json).unlink(missing_ok=True)
+
+    if not args.no_reload:
+        sync_quickshell_wallpaper(wp)
+        CURRENT_MODE.parent.mkdir(parents=True, exist_ok=True)
+        CURRENT_MODE.write_text(mode, encoding="utf-8")
+        reload_live_targets(mode, portal_accent)
+
+    print(
+        json.dumps(
+            {
+                "wallpaper": str(wp),
+                "mode": mode,
+                "scheme": scheme,
+                "monochrome_detected": is_mono,
+                "seed": argb_to_hex(seed_argb),
+                "portal_accent": portal_accent,
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

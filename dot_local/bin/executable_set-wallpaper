@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Unified single-command desktop wallpaper + Material 3 Expressive switcher.
+# Updates Quickshell, Hyprland, Nautilus (GTK4/libadwaita), Kitty, Neovim, and Chrome together.
+exec "$HOME/.local/bin/m3x-apply" "$@"

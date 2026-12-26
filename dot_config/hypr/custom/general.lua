@@ -1,6 +1,5 @@
 -- This file will not be overwritten across dots-hyprland updates.
--- The file name is for the sake of organization and does not matter
--- See the corresponding files in ~/.config/hypr/hyprland for examples
+-- Material 3 Expressive input, render, DPMS, and compositor motion physics.
 
 hl.config({
     input = {
@@ -32,6 +31,30 @@ hl.config({
 hl.device({
     name = "hid-1bcf:08a0-mouse",
     accel_profile = "flat",
-    sensitivity = 1.0
+    sensitivity = 1.0,
 })
 
+-- ── Material 3 Expressive Spatial & Effects Motion Physics ───────────────────
+-- Fast decisive initial impulse, gentle physical settle on spatial moves,
+-- critically-damped exits/fades, and zero sluggish tail drift.
+hl.curve("m3xSpatialFast",    { type = "bezier", points = { { 0.18, 0.92 }, { 0.24, 1.06 } } })
+hl.curve("m3xSpatialDefault", { type = "bezier", points = { { 0.16, 0.88 }, { 0.22, 1.04 } } })
+hl.curve("m3xSpatialExit",    { type = "bezier", points = { { 0.32, 0.00 }, { 0.15, 1.00 } } })
+hl.curve("m3xEffects",        { type = "bezier", points = { { 0.20, 0.90 }, { 0.30, 1.00 } } })
+
+hl.animation({ leaf = "windowsIn",          enabled = true, speed = 2.8, bezier = "m3xSpatialFast",    style = "popin 88%" })
+hl.animation({ leaf = "windowsOut",         enabled = true, speed = 1.8, bezier = "m3xSpatialExit",    style = "popin 92%" })
+hl.animation({ leaf = "windowsMove",        enabled = true, speed = 2.8, bezier = "m3xSpatialDefault", style = "slide" })
+hl.animation({ leaf = "fadeIn",             enabled = true, speed = 1.8, bezier = "m3xEffects" })
+hl.animation({ leaf = "fadeOut",            enabled = true, speed = 1.5, bezier = "m3xEffects" })
+hl.animation({ leaf = "border",             enabled = true, speed = 2.2, bezier = "m3xEffects" })
+
+hl.animation({ leaf = "layersIn",           enabled = true, speed = 2.4, bezier = "m3xSpatialFast",    style = "popin 94%" })
+hl.animation({ leaf = "layersOut",          enabled = true, speed = 1.6, bezier = "m3xSpatialExit",    style = "popin 95%" })
+hl.animation({ leaf = "fadeLayersIn",       enabled = true, speed = 1.6, bezier = "m3xEffects" })
+hl.animation({ leaf = "fadeLayersOut",      enabled = true, speed = 1.4, bezier = "m3xEffects" })
+
+hl.animation({ leaf = "workspaces",         enabled = true, speed = 3.4, bezier = "m3xSpatialDefault", style = "slide" })
+hl.animation({ leaf = "specialWorkspaceIn", enabled = true, speed = 2.8, bezier = "m3xSpatialDefault", style = "slidevert" })
+hl.animation({ leaf = "specialWorkspaceOut",enabled = true, speed = 1.8, bezier = "m3xSpatialExit",    style = "slidevert" })
+hl.animation({ leaf = "zoomFactor",         enabled = true, speed = 2.4, bezier = "m3xSpatialDefault" })

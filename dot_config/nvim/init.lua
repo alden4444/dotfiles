@@ -152,16 +152,17 @@ local function apply_wallust_theme()
   vim.api.nvim_set_hl(0, "RenderMarkdownCodeInline", { fg = c4, bg = json.color0 })
 end
 
--- Run it immediately on startup
-apply_wallust_theme()
-
--- Automatically reload the theme whenever you focus back into NeoVim
-vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "WinEnter" }, {
-  pattern = "*",
-  callback = function()
-    apply_wallust_theme()
-  end,
-})
+-- Run Material 3 Expressive (matugen) live theme first; fall back to legacy wallust if missing
+local m3x_ok, m3x = pcall(require, "m3x")
+if not (m3x_ok and m3x.setup()) then
+  apply_wallust_theme()
+  vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "WinEnter" }, {
+    pattern = "*",
+    callback = function()
+      apply_wallust_theme()
+    end,
+  })
+end
 
 -- MATERIAL 3 EXPRESSIVE UI & ROUNDED CORNERS
 vim.diagnostic.config({

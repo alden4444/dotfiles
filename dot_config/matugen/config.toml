@@ -1,11 +1,34 @@
 [config]
 version_check = false
+fallback_color = "#888888"
+import_json_files = ['~/.config/matugen/m3x-spec.json']
+
+# ── Quickshell (M3 Expressive JSON + QML Singleton) ──────────────────────────
+[templates.quickshell_json]
+input_path = '~/.config/matugen/templates/quickshell/m3x-tokens.json'
+output_path = '~/.local/state/quickshell/user/generated/m3x-tokens.json'
+
+[templates.quickshell_qml]
+input_path = '~/.config/matugen/templates/quickshell/M3Tokens.qml'
+output_path = '~/.local/state/quickshell/user/generated/M3Tokens.qml'
 
 [templates.m3colors]
 input_path = '~/.config/matugen/templates/colors.json'
 output_path = '~/.local/state/quickshell/user/generated/colors.json'
 post_hook = '~/.config/VSCodium/update-theme.sh matugen'
 
+[templates.lucid_cache]
+input_path = '~/.config/matugen/templates/lucid-colors.json'
+output_path = '~/.cache/quickshell/matugen.json'
+
+[templates.quickshell_current_bridge]
+input_path = '~/.config/matugen/templates/quickshell/current-bridge.json'
+output_path = '~/.config/quickshell-profiles/current/colors.json'
+
+# ── Hyprland 0.57.2 (Lua) ────────────────────────────────────────────────────
+[templates.hyprland_tokens]
+input_path = '~/.config/matugen/templates/hyprland/m3x.lua'
+output_path = '~/.config/hypr/colors/m3x.lua'
 
 [templates.hyprland]
 input_path = '~/.config/matugen/templates/hyprland/colors.lua'
@@ -15,17 +38,50 @@ output_path = '~/.config/hypr/hyprland/colors.lua'
 input_path = '~/.config/matugen/templates/hyprland/hyprlock-colors.conf'
 output_path = '~/.config/hypr/hyprlock/colors.conf'
 
-[templates.fuzzel]
-input_path = '~/.config/matugen/templates/fuzzel/fuzzel_theme.ini'
-output_path = '~/.config/fuzzel/fuzzel_theme.ini'
+# ── GTK4 / libadwaita 1.10 (Nautilus) & GTK3 ─────────────────────────────────
+[templates.gtk4]
+input_path = '~/.config/matugen/templates/gtk-4.0/gtk.css'
+output_path = '~/.config/gtk-4.0/gtk.css'
+
+[templates.gtk4_colors]
+input_path = '~/.config/matugen/templates/gtk-3.0/gtk.css'
+output_path = '~/.config/gtk-4.0/colors.css'
 
 [templates.gtk3]
 input_path = '~/.config/matugen/templates/gtk-3.0/gtk.css'
 output_path = '~/.config/gtk-3.0/gtk.css'
 
-[templates.gtk4]
-input_path = '~/.config/matugen/templates/gtk-4.0/gtk.css'
-output_path = '~/.config/gtk-4.0/gtk.css'
+[templates.gtk3_colors]
+input_path = '~/.config/matugen/templates/gtk-3.0/gtk.css'
+output_path = '~/.config/gtk-3.0/colors.css'
+
+# ── Kitty ────────────────────────────────────────────────────────────────────
+[templates.kitty]
+input_path = '~/.config/matugen/templates/kitty/m3x.conf'
+output_path = '~/.config/kitty/colors/m3x.conf'
+
+[templates.kitty_state]
+input_path = '~/.config/matugen/templates/kitty/m3x.conf'
+output_path = '~/.local/state/quickshell/user/generated/terminal/kitty-theme.conf'
+
+# ── Neovim ───────────────────────────────────────────────────────────────────
+[templates.nvim]
+input_path = '~/.config/matugen/templates/nvim/m3x_palette.lua'
+output_path = '~/.config/nvim/lua/m3x/palette.lua'
+
+# ── Google Chrome (MV3 Theme + GM3 Policy Seed) ──────────────────────────────
+[templates.chrome_theme]
+input_path = '~/.config/matugen/templates/chrome/manifest.json'
+output_path = '~/.config/matugen/generated/chrome-theme/manifest.json'
+
+[templates.chrome_policy]
+input_path = '~/.config/matugen/templates/chrome/chrome-policy.json'
+output_path = '~/.config/matugen/generated/chrome-policy.json'
+
+# ── Auxiliary Desktop Targets ────────────────────────────────────────────────
+[templates.fuzzel]
+input_path = '~/.config/matugen/templates/fuzzel/fuzzel_theme.ini'
+output_path = '~/.config/fuzzel/fuzzel_theme.ini'
 
 [templates.kde_colors]
 input_path = '~/.config/matugen/templates/kde/color.txt'

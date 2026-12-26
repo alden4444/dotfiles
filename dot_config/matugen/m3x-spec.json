@@ -1,0 +1,124 @@
+{
+  "m3x": {
+    "spec_version": "Material 3 Expressive (2025/2026)",
+    "shape": {
+      "corner_none": 0,
+      "corner_extra_small": 4,
+      "corner_small": 8,
+      "corner_medium": 12,
+      "corner_large": 16,
+      "corner_large_increased": 20,
+      "corner_extra_large": 28,
+      "corner_extra_large_increased": 32,
+      "corner_extra_extra_large": 48,
+      "corner_full": 9999
+    },
+    "typography": {
+      "brand_family": "Google Sans Flex",
+      "plain_family": "Google Sans Flex",
+      "display_family": "Google Sans Display",
+      "icon_family": "Material Symbols Rounded",
+      "mono_family": "JetBrainsMono Nerd Font",
+      "fallback_sans": ["Google Sans", "Adwaita Sans", "Noto Sans"],
+      "axes": {
+        "wght": { "min": 100, "max": 1000, "default": 400, "medium": 500, "emphasized": 600, "bold": 700 },
+        "wdth": { "min": 25, "max": 151, "default": 100 },
+        "opsz": { "min": 6, "max": 144, "body": 14, "title": 22, "headline": 32, "display": 57 },
+        "GRAD": { "min": -200, "max": 150, "default": 0, "dark_compensation": -25, "hover_lift": 50 },
+        "ROND": { "min": 0, "max": 100, "default": 0, "expressive": 100 },
+        "slnt": { "min": -10, "max": 0, "default": 0 }
+      },
+      "scale": {
+        "display_large":   { "size": 57, "line_height": 64, "weight": 400, "emphasized_weight": 600, "tracking": -0.25 },
+        "display_medium":  { "size": 45, "line_height": 52, "weight": 400, "emphasized_weight": 600, "tracking": 0.0 },
+        "display_small":   { "size": 36, "line_height": 44, "weight": 400, "emphasized_weight": 600, "tracking": 0.0 },
+        "headline_large":  { "size": 32, "line_height": 40, "weight": 400, "emphasized_weight": 600, "tracking": 0.0 },
+        "headline_medium": { "size": 28, "line_height": 36, "weight": 400, "emphasized_weight": 600, "tracking": 0.0 },
+        "headline_small":  { "size": 24, "line_height": 32, "weight": 400, "emphasized_weight": 600, "tracking": 0.0 },
+        "title_large":     { "size": 22, "line_height": 28, "weight": 400, "emphasized_weight": 600, "tracking": 0.0 },
+        "title_medium":    { "size": 16, "line_height": 24, "weight": 500, "emphasized_weight": 700, "tracking": 0.15 },
+        "title_small":     { "size": 14, "line_height": 20, "weight": 500, "emphasized_weight": 700, "tracking": 0.1 },
+        "body_large":      { "size": 16, "line_height": 24, "weight": 400, "emphasized_weight": 500, "tracking": 0.5 },
+        "body_medium":     { "size": 14, "line_height": 20, "weight": 400, "emphasized_weight": 500, "tracking": 0.25 },
+        "body_small":      { "size": 12, "line_height": 16, "weight": 400, "emphasized_weight": 500, "tracking": 0.4 },
+        "label_large":     { "size": 14, "line_height": 20, "weight": 500, "emphasized_weight": 700, "tracking": 0.1 },
+        "label_medium":    { "size": 12, "line_height": 16, "weight": 500, "emphasized_weight": 700, "tracking": 0.5 },
+        "label_small":     { "size": 11, "line_height": 16, "weight": 500, "emphasized_weight": 700, "tracking": 0.5 }
+      }
+    },
+    "motion": {
+      "expressive": {
+        "fast_spatial":    { "damping": 0.6, "stiffness": 800,  "duration_ms": 350, "bezier": [0.42, 1.67, 0.21, 0.90] },
+        "default_spatial": { "damping": 0.8, "stiffness": 380,  "duration_ms": 500, "bezier": [0.38, 1.21, 0.22, 1.00] },
+        "slow_spatial":    { "damping": 0.8, "stiffness": 200,  "duration_ms": 650, "bezier": [0.39, 1.29, 0.35, 0.98] },
+        "fast_effects":    { "damping": 1.0, "stiffness": 3800, "duration_ms": 150, "bezier": [0.31, 0.94, 0.34, 1.00] },
+        "default_effects": { "damping": 1.0, "stiffness": 1600, "duration_ms": 200, "bezier": [0.34, 0.80, 0.34, 1.00] },
+        "slow_effects":    { "damping": 1.0, "stiffness": 800,  "duration_ms": 300, "bezier": [0.34, 0.88, 0.34, 1.00] }
+      },
+      "standard": {
+        "fast_spatial":    { "damping": 0.9, "stiffness": 1400, "duration_ms": 250, "bezier": [0.27, 1.06, 0.18, 1.00] },
+        "default_spatial": { "damping": 0.9, "stiffness": 700,  "duration_ms": 350, "bezier": [0.27, 1.06, 0.18, 1.00] },
+        "slow_spatial":    { "damping": 0.9, "stiffness": 300,  "duration_ms": 500, "bezier": [0.27, 1.06, 0.18, 1.00] },
+        "fast_effects":    { "damping": 1.0, "stiffness": 3800, "duration_ms": 150, "bezier": [0.31, 0.94, 0.34, 1.00] },
+        "default_effects": { "damping": 1.0, "stiffness": 1600, "duration_ms": 200, "bezier": [0.34, 0.80, 0.34, 1.00] },
+        "slow_effects":    { "damping": 1.0, "stiffness": 800,  "duration_ms": 300, "bezier": [0.34, 0.88, 0.34, 1.00] }
+      }
+    },
+    "state": {
+      "hover": 0.08,
+      "focus": 0.10,
+      "pressed": 0.10,
+      "dragged": 0.16,
+      "disabled_container": 0.12,
+      "disabled_content": 0.38
+    },
+    "semantic": {
+      "dark": {
+        "red": "#ffb4ab",
+        "green": "#8ad6a0",
+        "yellow": "#f0c975",
+        "blue": "#9ecaff",
+        "magenta": "#e5b6f2",
+        "cyan": "#7cd5db",
+        "orange": "#ffb786",
+        "red_bright": "#ffd2cc",
+        "green_bright": "#aeeac0",
+        "yellow_bright": "#fae0a2",
+        "blue_bright": "#c6e0ff",
+        "magenta_bright": "#f4d5fc",
+        "cyan_bright": "#a8eaef",
+        "success": "#8ad6a0",
+        "on_success": "#003919",
+        "success_container": "#005227",
+        "on_success_container": "#a5f2ba",
+        "warning": "#f0c975",
+        "on_warning": "#412d00",
+        "warning_container": "#5d4200",
+        "on_warning_container": "#ffdf9e"
+      },
+      "light": {
+        "red": "#ba1a1a",
+        "green": "#1b6d3c",
+        "yellow": "#775a0b",
+        "blue": "#1b60a5",
+        "magenta": "#794a88",
+        "cyan": "#00686d",
+        "orange": "#8c4e18",
+        "red_bright": "#93000a",
+        "green_bright": "#005227",
+        "yellow_bright": "#5d4200",
+        "blue_bright": "#004883",
+        "magenta_bright": "#5f326e",
+        "cyan_bright": "#004f53",
+        "success": "#1b6d3c",
+        "on_success": "#ffffff",
+        "success_container": "#a5f2ba",
+        "on_success_container": "#00210c",
+        "warning": "#775a0b",
+        "on_warning": "#ffffff",
+        "warning_container": "#ffdf9e",
+        "on_warning_container": "#261a00"
+      }
+    }
+  }
+}

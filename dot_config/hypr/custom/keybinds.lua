@@ -136,7 +136,7 @@ hl.bind("SUPER + F", function()
             hl.dispatch(hl.dsp.workspace.toggle_special(special_name))
         end
     end
-    hl.exec_cmd(fileManager)
+    hl.exec_cmd("gdbus call --session --dest org.gnome.Nautilus --object-path /org/gnome/Nautilus --method org.freedesktop.Application.Activate '{}' >/dev/null 2>&1 || nautilus")
 end, { description = "App: File manager" })
 
 hl.bind("SUPER + Y", hl.dsp.exec_cmd("google-chrome-stable --app=https://music.youtube.com"), { description = "App: YouTube Music" })

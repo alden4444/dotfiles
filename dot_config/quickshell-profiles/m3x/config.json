@@ -1,0 +1,21 @@
+{
+    "wallpaper": "/home/alden/.config/colorschemes/industrial/wallpapers/DSCF0126.jpeg",
+    "clock24h": true,
+    "dockMode": "smart",
+    "workspaceOsd": true,
+    "dnd": false,
+    "reducedMotion": false,
+    "nightLightTemp": 3400,
+    "volumeStep": 5,
+    "brightnessStep": 5,
+    "brightnessPoll": 2000,
+    "batteryLowThreshold": 20,
+    "notifTimeout": 4200,
+    "notifTimeoutCritical": 9000,
+    "pinnedApps": [
+        "google-chrome.desktop",
+        "org.gnome.Nautilus.desktop",
+        "kitty.desktop",
+        "antigravity.desktop"
+    ]
+}

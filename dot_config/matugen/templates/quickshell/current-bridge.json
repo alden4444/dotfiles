@@ -1,0 +1,39 @@
+{
+  "background": "{{colors.surface.default.hex}}",
+  "foreground": "{{colors.on_surface.default.hex}}",
+  "cursor": "{{colors.primary.default.hex}}",
+  "color0": "{{colors.surface_container.default.hex}}",
+<* if {{ is_dark_mode }} *>
+  "color1": "{{m3x.semantic.dark.red}}",
+  "color2": "{{m3x.semantic.dark.green}}",
+  "color3": "{{m3x.semantic.dark.yellow}}",
+  "color4": "{{m3x.semantic.dark.blue}}",
+  "color5": "{{m3x.semantic.dark.magenta}}",
+  "color6": "{{colors.primary.default.hex}}",
+  "color7": "{{colors.on_surface_variant.default.hex}}",
+  "color8": "{{colors.surface_container_high.default.hex}}",
+  "color9": "{{m3x.semantic.dark.red_bright}}",
+  "color10": "{{m3x.semantic.dark.green_bright}}",
+  "color11": "{{m3x.semantic.dark.yellow_bright}}",
+  "color12": "{{m3x.semantic.dark.blue_bright}}",
+  "color13": "{{m3x.semantic.dark.magenta_bright}}",
+  "color14": "{{colors.tertiary.default.hex}}",
+  "color15": "{{colors.on_surface.default.hex}}"
+<* else *>
+  "color1": "{{m3x.semantic.light.red}}",
+  "color2": "{{m3x.semantic.light.green}}",
+  "color3": "{{m3x.semantic.light.yellow}}",
+  "color4": "{{m3x.semantic.light.blue}}",
+  "color5": "{{m3x.semantic.light.magenta}}",
+  "color6": "{{colors.primary.default.hex}}",
+  "color7": "{{colors.on_surface_variant.default.hex}}",
+  "color8": "{{colors.surface_container_high.default.hex}}",
+  "color9": "{{m3x.semantic.light.red_bright}}",
+  "color10": "{{m3x.semantic.light.green_bright}}",
+  "color11": "{{m3x.semantic.light.yellow_bright}}",
+  "color12": "{{m3x.semantic.light.blue_bright}}",
+  "color13": "{{m3x.semantic.light.magenta_bright}}",
+  "color14": "{{colors.tertiary.default.hex}}",
+  "color15": "{{colors.on_surface.default.hex}}"
+<* endif *>
+}
