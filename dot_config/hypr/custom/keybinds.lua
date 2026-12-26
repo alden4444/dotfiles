@@ -83,11 +83,18 @@ hl.bind("SUPER + BracketRight", hl.dsp.window.swap({ direction = "r" }), { descr
 hl.bind("SUPER + SHIFT + BracketLeft", hl.dsp.window.move({ workspace = "r-1" }), { description = "Window: Move to previous workspace" })
 hl.bind("SUPER + SHIFT + BracketRight", hl.dsp.window.move({ workspace = "r+1" }), { description = "Window: Move to next workspace" })
 
--- Fullscreen / toggle floating on SUPER + CTRL + Up / Down
+-- Fullscreen / toggle floating on SUPER + CTRL + Up / Down (plus one-handed SUPER + T)
+-- Move Theme switcher from SUPER + T to CTRL + SUPER + T
 pcall(hl.unbind, "CTRL + SUPER + Up")
 pcall(hl.unbind, "CTRL + SUPER + Down")
+pcall(hl.unbind, "SUPER + T")
 hl.bind("CTRL + SUPER + Up", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Window: Fullscreen" })
+hl.bind("SUPER + T", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Window: Fullscreen" })
 hl.bind("CTRL + SUPER + Down", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Toggle floating" })
+hl.bind("CTRL + SUPER + T", function()
+    hl.dispatch(hl.dsp.global("quickshell:theme"))
+    hl.dispatch(hl.dsp.global("caelestia:nexus"))
+end, { description = "Shell: Theme switcher" })
 
 -- Snap / move window left / right on SUPER + CTRL + Left / Right
 pcall(hl.unbind, "CTRL + SUPER + Left")
