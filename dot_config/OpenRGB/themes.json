@@ -1,5 +1,14 @@
 [
     {
+        "id": "googlebook",
+        "name": "Googlebook OS",
+        "category": "Dynamic",
+        "desc": "Alternates between pulsing moving white and the four Google colours moving together.",
+        "primary": "#f5f8ff",
+        "secondary": "#4285f4",
+        "accent": "#ea4335"
+    },
+    {
         "id": "prism-mist",
         "name": "Prism Mist",
         "category": "Dynamic",

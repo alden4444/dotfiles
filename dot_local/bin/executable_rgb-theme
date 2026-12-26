@@ -37,8 +37,16 @@ PRISM_MIST_THEME_ID = "prism-mist"
 STEEL_BREATH_THEME_ID = "steel-breath"
 AURORA_THEME_ID = "aurora"
 ICY_WHITE_THEME_ID = "icy-white"
+GOOGLEBOOK_THEME_ID = "googlebook"
 RAINBOW_THEME_ID = "skytech-rainbow"
-ANIMATED_THEMES = {PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID, ICY_WHITE_THEME_ID, RAINBOW_THEME_ID}
+ANIMATED_THEMES = {
+    PRISM_MIST_THEME_ID,
+    STEEL_BREATH_THEME_ID,
+    AURORA_THEME_ID,
+    ICY_WHITE_THEME_ID,
+    GOOGLEBOOK_THEME_ID,
+    RAINBOW_THEME_ID,
+}
 THEME_ALIASES = {
     "prism": PRISM_MIST_THEME_ID,
     "mist": PRISM_MIST_THEME_ID,
@@ -53,6 +61,10 @@ THEME_ALIASES = {
     "ice": ICY_WHITE_THEME_ID,
     "icy": ICY_WHITE_THEME_ID,
     "white": ICY_WHITE_THEME_ID,
+    "google": GOOGLEBOOK_THEME_ID,
+    "gbook": GOOGLEBOOK_THEME_ID,
+    "pixelbook": GOOGLEBOOK_THEME_ID,
+    "chromebook": GOOGLEBOOK_THEME_ID,
 }
 
 # Pure crisp white base colour (uniform across all LEDs for dynamic monochrome swirl)
@@ -76,6 +88,13 @@ AURORA_PALETTE = [
     (132, 28, 255),
     (255, 42, 165),
     (255, 110, 52),
+]
+# Official Google brand colours (Blue, Red, Yellow, Green)
+GOOGLE_PALETTE = [
+    (66, 133, 244),
+    (234, 67, 53),
+    (251, 188, 5),
+    (52, 168, 83),
 ]
 EXPECTED_DEVICE_COUNT = 3
 GIGABYTE_HID_ID = "048D:00005702"
@@ -339,7 +358,108 @@ def render_prism_mist_frame(t, factor, ram_count=8, mobo_count=84):
     return ram1, ram2, mobo
 
 
+def _to_led_linear(c, gamma=2.2):
+    # Convert sRGB 0..255 to linear PWM so exact hex colours match on physical ARGB LEDs
+    # (prevents #EA4335 red looking pink, #4285F4 blue looking cyan, #FBBC05 yellow skewing).
+    return ((max(0.0, min(255.0, c)) / 255.0) ** gamma) * 255.0
+
+
+def _sample_google_glowbar(t):
+    # Flowing 4-segment Google glowbar: holds each colour cleanly for ~75% of its segment
+    # and blends smoothly over the final 25% at the corner so motion never jerks.
+    n = len(GOOGLE_PALETTE)
+    x = (t % 1.0) * n
+    idx = int(x)
+    frac = x - idx
+    edge = 0.25
+    if frac < 1.0 - edge:
+        u = 0.0
+    else:
+        p = (frac - (1.0 - edge)) / edge
+        u = 0.5 - 0.5 * math.cos(math.pi * p)
+
+    c1 = GOOGLE_PALETTE[idx % n]
+    c2 = GOOGLE_PALETTE[(idx + 1) % n]
+    # Blend in linear LED space so corners stay smooth and accurate without muddy pink/teal dips
+    r = _to_led_linear(c1[0]) * (1.0 - u) + _to_led_linear(c2[0]) * u
+    g = _to_led_linear(c1[1]) * (1.0 - u) + _to_led_linear(c2[1]) * u
+    b = _to_led_linear(c1[2]) * (1.0 - u) + _to_led_linear(c2[2]) * u
+    return r, g, b
+
+
+def _googlebook_pixel(pos, t, factor, zone_offset=0.0, spread=1.0, lobes=1.0, counter_lobes=1.0):
+    # Smooth 20s morph cycle (no dip to black):
+    # 0-9s: pure swirling white | 9-12s: smooth morph to glowbar
+    # 12-17s: flowing 4-colour Google glowbar | 17-20s: smooth morph back to white
+    cycle = 20.0
+    ct = t % cycle
+    if ct < 9.0:
+        color_mix = 0.0
+    elif ct < 12.0:
+        p = (ct - 9.0) / 3.0
+        color_mix = 0.5 - 0.5 * math.cos(math.pi * p)
+    elif ct < 17.0:
+        color_mix = 1.0
+    else:
+        p = (ct - 17.0) / 3.0
+        color_mix = 0.5 + 0.5 * math.cos(math.pi * p)
+
+    # Dual counter-swirling white waves
+    a1 = 2.0 * math.pi * (pos * lobes - t * 0.26 + zone_offset)
+    w1 = 0.5 + 0.5 * math.cos(a1)
+    crest = w1 ** 1.8
+    a2 = 2.0 * math.pi * (pos * counter_lobes + t * 0.13 + zone_offset)
+    w2 = 0.5 + 0.5 * math.cos(a2)
+    white_intensity = 0.16 + 0.64 * crest + 0.20 * (w2 ** 1.5)
+
+    # Gamma-corrected Google glowbar flowing smoothly with soft corner blends
+    gr, gg, gb = _sample_google_glowbar(pos * spread - t * 0.12)
+    color_intensity = 0.72 + 0.28 * (0.5 + 0.5 * math.cos(2.0 * math.pi * (t * 0.20)))
+
+    # Smooth morph in linear LED space between crisp swirling white and the Google glowbar
+    wr, wg, wb = WHITE_BASE
+    r = wr * (1.0 - color_mix) + gr * color_mix
+    g = wg * (1.0 - color_mix) + gg * color_mix
+    b = wb * (1.0 - color_mix) + gb * color_mix
+    intensity = white_intensity * (1.0 - color_mix) + color_intensity * color_mix
+
+    scale = factor * max(0.0, min(1.0, intensity))
+    return (
+        max(0, min(255, int(r * scale))),
+        max(0, min(255, int(g * scale))),
+        max(0, min(255, int(b * scale))),
+    )
+
+
+def render_googlebook_frame(t, factor, ram_count=8, mobo_count=84):
+    # Both RAM sticks locked 100% together (exact same frame and timing)
+    ram1 = [
+        _googlebook_pixel(i / max(1, ram_count), t, factor, zone_offset=0.00, spread=1.0, lobes=1.0, counter_lobes=1.0)
+        for i in range(ram_count)
+    ]
+    ram2 = list(ram1)
+
+    mobo = []
+    if mobo_count == 84:
+        # D_LED1 (18 LEDs): 4 crisp glowbar segments, 2 swirling white arms
+        for i in range(18):
+            mobo.append(_googlebook_pixel(i / 18.0, t, factor, zone_offset=0.00, spread=1.0, lobes=2.0, counter_lobes=1.0))
+        # D_LED2 (60 LEDs / 5 fan rings): 4 crisp glowbar segments, 5 swirling white arms
+        for i in range(60):
+            mobo.append(_googlebook_pixel(i / 60.0, t, factor, zone_offset=0.00, spread=1.0, lobes=5.0, counter_lobes=2.0))
+        # Onboard LEDs (6 LEDs): matching glowbar segments and gentle white swirl
+        for i in range(6):
+            mobo.append(_googlebook_pixel(i / 6.0, t, factor, zone_offset=0.00, spread=1.0, lobes=1.0, counter_lobes=1.0))
+    else:
+        for i in range(mobo_count):
+            mobo.append(_googlebook_pixel(i / max(1, mobo_count), t, factor, zone_offset=0.00, spread=1.0, lobes=3.0, counter_lobes=1.0))
+
+    return ram1, ram2, mobo
+
+
 def render_animated_frame(theme_id, phase, factor, ram_count=8, mobo_count=84):
+    if theme_id == GOOGLEBOOK_THEME_ID:
+        return render_googlebook_frame(phase, factor, ram_count, mobo_count)
     if theme_id == PRISM_MIST_THEME_ID:
         return render_prism_mist_frame(phase, factor, ram_count, mobo_count)
     if theme_id == STEEL_BREATH_THEME_ID:
@@ -762,7 +882,7 @@ def animate_loop(theme_id):
     last_rescan = 0.0
 
     step_speed = 0.0055 if theme_id == ICY_WHITE_THEME_ID else 0.0045
-    frame_delay = 0.03 if theme_id in (PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID, ICY_WHITE_THEME_ID) else 0.035
+    frame_delay = 0.03 if theme_id in (GOOGLEBOOK_THEME_ID, PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID, ICY_WHITE_THEME_ID) else 0.035
 
     try:
         while running:
@@ -799,7 +919,7 @@ def animate_loop(theme_id):
                 need_direct = True
 
             factor = max(0.0, min(1.0, (get_brightness() / 100.0) * (fade_b ** 1.8)))
-            frame_t = (time.monotonic() - t0) if theme_id in (PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID) else phase
+            frame_t = (time.monotonic() - t0) if theme_id in (GOOGLEBOOK_THEME_ID, PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID) else phase
             ram1, ram2, mobo = render_animated_frame(theme_id, frame_t, factor)
 
             if not client.sock or not client.devices:

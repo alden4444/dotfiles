@@ -13,7 +13,7 @@ application/x-extension-xhtml=userapp-Nightly-NZ8VR3.desktop
 application/x-extension-xht=userapp-Nightly-NZ8VR3.desktop
 image/jpeg=org.gnome.Loupe.desktop
 x-scheme-handler/antigravity=antigravity-app.desktop
-image/png=firefox-nightly.desktop
+image/png=org.gnome.Loupe.desktop
 application/pdf=org.gnome.Papers.desktop
 inode/directory=org.gnome.Nautilus.desktop
 application/json=neovide.desktop
@@ -24,6 +24,13 @@ application/x-zerosize=mpv.desktop
 x-scheme-handler/paper=paper-desktop.desktop
 application/zip=org.gnome.Nautilus.desktop
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+image/webp=org.gnome.Loupe.desktop
+image/gif=org.gnome.Loupe.desktop
+x-scheme-handler/roblox-studio=tuxblox-studio-handler.desktop
+x-scheme-handler/roblox-studio-auth=tuxblox-studio-handler.desktop
+application/x-roblox-place=tuxblox-studio-place.desktop
+application/x-roblox-place+xml=tuxblox-studio-place.desktop
+application/x-roblox-model=tuxblox-studio-place.desktop
 
 [Added Associations]
 x-scheme-handler/http=userapp-Nightly-NZ8VR3.desktop;firefox.desktop;
