@@ -132,7 +132,7 @@ Singleton {
     property string fontSans: "Google Sans Flex"
     property string fontDisplay: "Google Sans Display"
     property string fontIcon: "Material Symbols Rounded"
-    property string fontMono: "JetBrainsMono Nerd Font"
+    property string fontMono: "Google Sans Code"
 
     readonly property int weightRegular: 400
     readonly property int weightMedium: 500

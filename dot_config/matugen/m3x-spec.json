@@ -18,7 +18,7 @@
       "plain_family": "Google Sans Flex",
       "display_family": "Google Sans Display",
       "icon_family": "Material Symbols Rounded",
-      "mono_family": "JetBrainsMono Nerd Font",
+      "mono_family": "Google Sans Code",
       "fallback_sans": ["Google Sans", "Adwaita Sans", "Noto Sans"],
       "axes": {
         "wght": { "min": 100, "max": 1000, "default": 400, "medium": 500, "emphasized": 600, "bold": 700 },
