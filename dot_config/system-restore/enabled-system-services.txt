@@ -10,6 +10,12 @@ NetworkManager-wait-online.service
 ollama.service
 remote-fs.target
 snapd.socket
+systemd-factory-reset.socket
+systemd-pcrextend.socket
+systemd-storage-block.socket
+systemd-storage-fs.socket
+systemd-sysext.socket
+systemd-sysupdate.socket
 systemd-timesyncd.service
 systemd-userdbd.socket
 wire-pod.service

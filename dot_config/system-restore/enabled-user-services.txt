@@ -20,6 +20,8 @@ savemyexams-session.timer
 savemyexams-sync.timer
 shorts-renderer.service
 slash.service
+systemd-ptybrokerd.socket
+systemd-storage-fs.socket
 teleop-frontend.service
 wireplumber.service
 xdg-user-dirs.service
