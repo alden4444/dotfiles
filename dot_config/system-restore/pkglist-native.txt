@@ -1091,6 +1091,7 @@ usbutils
 usd
 util-linux
 util-linux-libs
+uv
 v4l-utils
 vapoursynth
 vid.stab
