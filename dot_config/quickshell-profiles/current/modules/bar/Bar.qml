@@ -45,7 +45,7 @@ PanelWindow {
     exclusiveZone: (!barShown || !GlobalState.barVisible) ? 0
                  : barForm ? gameBarH
                  : notchMode ? (collapsedH + 6)
-                 : (topGap + collapsedH + 8)
+                 : (topGap + collapsedH + 6)
 
     implicitHeight: modelData?.height ?? 1600
     color: "transparent"
@@ -91,8 +91,8 @@ PanelWindow {
     readonly property bool barForm: GameMode.enabled
     readonly property bool notchMode: Config.notchMode && !barForm
 
-    // Smooth single-outline shape morph clocks (floating M3X pill <-> optional notch <-> game bar)
-    property real notchT: (notchMode && !morphWanted && !osdWanted && !notifWanted) ? 1 : 0
+    // Smooth single-outline shape morph clocks (exact original notch <-> floating island <-> game bar)
+    property real notchT: (notchMode && !morphWanted) ? 1 : 0
     Behavior on notchT {
         enabled: bar.morphAnim
         NumberAnimation {
@@ -156,13 +156,10 @@ PanelWindow {
 
     readonly property int gameBarH: Config.gameBarHeight
     readonly property int gameClusterGap: Config.gameClusterGap
-    readonly property int topGap: 6
+    readonly property int topGap: Config.islandGap
     readonly property int gapsOut: Config.hyprGapsOut
-    readonly property int collapsedH: 36
-    readonly property int collapsedW: Math.max(
-        116,
-        Math.ceil(timeText.implicitWidth + (vizActive ? (viz.implicitWidth + 10) : 0) + 46)
-    )
+    readonly property int collapsedH: Math.max(34, Config.barHeight + 4)
+    readonly property int collapsedW: Config.islandCollapsedWidth
 
     readonly property int mediaColW: Math.max(152, Config.mediaTitleWidth + 48)
     readonly property int expandedH: Math.max(112, Config.islandExpandedHeight + 7)
@@ -217,8 +214,8 @@ PanelWindow {
               : (bar.notifWanted || bar.osdWanted) ? transientHost.contentH
               : bar.expanded ? bar.expandedH : bar.collapsedH
 
-        readonly property real openRad: 32
-        readonly property real closedRad: bar.collapsedH / 2
+        readonly property real openRad: Theme.rIslandOpen
+        readonly property real closedRad: Theme.rIsland
         readonly property real rad: bar.barForm ? 0
               : Math.min(
                     width / 2,
@@ -294,7 +291,6 @@ PanelWindow {
                 strokeColor: "transparent"
                 fillColor: bar.notifWanted ? notifIsland.containerColor
                          : bar.osdWanted ? Theme.m3SurfaceContainerHigh
-                         : (bar.notchT > 0.6 && !bar.expanded && !bar.morphWanted) ? Theme.base
                          : Theme.m3SurfaceContainer
                 Behavior on fillColor {
                     ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
