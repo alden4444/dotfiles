@@ -58,7 +58,7 @@ hl.animation({ leaf = "layersOut",          enabled = true, speed = 1.6, bezier 
 hl.animation({ leaf = "fadeLayersIn",       enabled = true, speed = 1.6, bezier = "m3xEffects" })
 hl.animation({ leaf = "fadeLayersOut",      enabled = true, speed = 1.4, bezier = "m3xEffects" })
 
-hl.animation({ leaf = "workspaces",         enabled = true, speed = 2.6, bezier = "m3xSpatialDefault", style = "slidefadevert 14%" })
+hl.animation({ leaf = "workspaces",         enabled = true, speed = 7,   bezier = "menu_decel",        style = "slide" })
 hl.animation({ leaf = "specialWorkspaceIn", enabled = true, speed = 2.6, bezier = "m3xSpatialDefault", style = "slidevert" })
 hl.animation({ leaf = "specialWorkspaceOut",enabled = true, speed = 1.8, bezier = "m3xSpatialExit",    style = "slidevert" })
 hl.animation({ leaf = "zoomFactor",         enabled = true, speed = 2.4, bezier = "m3xSpatialDefault" })

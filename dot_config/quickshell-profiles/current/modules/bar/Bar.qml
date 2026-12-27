@@ -44,8 +44,8 @@ PanelWindow {
 
     exclusiveZone: (!barShown || !GlobalState.barVisible) ? 0
                  : barForm ? gameBarH
-                 : notchMode ? Math.max(0, topGap + collapsedH - gapsOut)
-                 : Math.max(0, topGap * 2 + collapsedH - gapsOut)
+                 : notchMode ? (collapsedH + 6)
+                 : (topGap + collapsedH + 8)
 
     implicitHeight: modelData?.height ?? 1600
     color: "transparent"
@@ -156,9 +156,9 @@ PanelWindow {
 
     readonly property int gameBarH: Config.gameBarHeight
     readonly property int gameClusterGap: Config.gameClusterGap
-    readonly property int topGap: Config.islandGap
+    readonly property int topGap: 6
     readonly property int gapsOut: Config.hyprGapsOut
-    readonly property int collapsedH: Math.max(40, Config.barHeight + 3)
+    readonly property int collapsedH: 36
     readonly property int collapsedW: Math.max(
         116,
         Math.ceil(timeText.implicitWidth + (vizActive ? (viz.implicitWidth + 10) : 0) + 46)
