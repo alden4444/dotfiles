@@ -28,9 +28,9 @@ hl.config({
         dim_strength   = 0.09,
         shadow = {
             enabled        = true,
-            range          = 30,
+            range          = 12,
             render_power   = 3,
-            offset         = { 0, 6 },
+            offset         = { 0, 3 },
             color          = "rgba(" .. m3x.colors.shadow .. "56)",
             color_inactive = "rgba(" .. m3x.colors.shadow .. "22)",
         },

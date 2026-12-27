@@ -56,9 +56,9 @@ return {
         rounding_power = 2.2,
     },
     motion = {
-        -- Fast decisive initial impulse (low x1, high y1), subtle physical settle, zero sluggish tail
-        spatial_fast    = { points = { { 0.18, 0.92 }, { 0.24, 1.06 } }, speed = 2.8 },
-        spatial_default = { points = { { 0.16, 0.88 }, { 0.22, 1.04 } }, speed = 2.8 },
+        -- Critically damped M3X spatial deceleration (Y <= 1.00 prevents cross-monitor overshoot)
+        spatial_fast    = { points = { { 0.12, 0.92 }, { 0.18, 1.00 } }, speed = 2.6 },
+        spatial_default = { points = { { 0.15, 0.90 }, { 0.20, 1.00 } }, speed = 2.6 },
         spatial_exit    = { points = { { 0.32, 0.00 }, { 0.15, 1.00 } }, speed = 1.8 },
         -- Critically damped effects curve (zero overshoot for fades and borders)
         effects         = { points = { { 0.20, 0.90 }, { 0.30, 1.00 } }, speed = 1.8 },

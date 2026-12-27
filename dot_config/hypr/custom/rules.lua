@@ -44,3 +44,8 @@ hl.layer_rule({ match = { namespace = "lucid-pointer" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = false })
 hl.layer_rule({ match = { namespace = "quickshell:wallpaper" }, blur = false })
 
+-- Edge-flush floating XWayland apps (e.g. Roblox Studio / Wine at x = 2753, 1px from DP-3):
+-- suppress outer border/shadow overhang so their bounding box never crosses onto the adjacent monitor.
+hl.window_rule({ match = { class = "^(robloxstudiobeta\\.exe)$" }, border_size = 0, no_shadow = true })
+
+
