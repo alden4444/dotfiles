@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "../../theme"
 import "../../config"
 import "../../components"
@@ -24,6 +25,18 @@ FloatingWindow {
 
     property int currentIndex: 0
     property string filter: ""
+
+    FileView {
+        id: glassSettingsFile
+        path: `${Quickshell.env("HOME")}/.config/quickshell/glass.json`
+        watchChanges: true
+        onFileChanged: reload()
+        onAdapterUpdated: writeAdapter()
+        JsonAdapter {
+            id: glassSettingsCfg
+            property bool enabled: true
+        }
+    }
 
     readonly property var cats: [
         { key: "bar",        label: "Bar & Island",   glyph: "web_asset",      desc: "Shape and size of the island, the notch, and the Game Mode bar." },
@@ -754,6 +767,7 @@ FloatingWindow {
                                 width: parent.width
                                 LinkRow { first: true; label: "Theme"; value: Config.theme; onActivated: { GlobalState.settingsOpen = false; GlobalState.themeSwitcherOpen = true; } }
                                 LinkRow { label: "Wallpaper"; value: "Choose…"; onActivated: { GlobalState.settingsOpen = false; GlobalState.wallpaperPickerOpen = true; } }
+                                ToggleRow { label: "M3X Glass surfaces"; checked: glassSettingsCfg.enabled; onToggled: v => glassSettingsCfg.enabled = v }
                             }
                         }
 

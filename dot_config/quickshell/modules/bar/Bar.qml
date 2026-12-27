@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Shapes
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../theme"
@@ -90,6 +91,20 @@ PanelWindow {
 
     readonly property bool barForm: GameMode.enabled
     readonly property bool notchMode: Config.notchMode && !barForm
+
+    // Phase 2 M3X Glass toggle (persisted in ~/.config/quickshell/glass.json; idle notch stays calm & matte)
+    FileView {
+        id: glassFile
+        path: `${Quickshell.env("HOME")}/.config/quickshell/glass.json`
+        watchChanges: true
+        onFileChanged: reload()
+        JsonAdapter {
+            id: glassCfg
+            property bool enabled: true
+        }
+    }
+    readonly property bool glassEnabled: glassCfg.enabled && !barForm
+    readonly property bool glassSurfaceActive: glassEnabled && (bar.expanded || bar.morphWanted || bar.osdWanted)
 
     // Smooth single-outline shape morph clocks (exact original notch <-> floating island <-> game bar)
     property real notchT: (notchMode && !morphWanted) ? 1 : 0
@@ -290,7 +305,8 @@ PanelWindow {
                 strokeWidth: 0
                 strokeColor: "transparent"
                 fillColor: bar.notifWanted ? notifIsland.containerColor
-                         : bar.osdWanted ? Theme.m3SurfaceContainerHigh
+                         : bar.osdWanted ? (bar.glassEnabled ? Theme.alpha(Theme.m3SurfaceContainerHigh, 0.84) : Theme.m3SurfaceContainerHigh)
+                         : bar.glassSurfaceActive ? Theme.alpha(Theme.m3SurfaceContainer, 0.80)
                          : Theme.m3SurfaceContainer
                 Behavior on fillColor {
                     ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
@@ -305,6 +321,23 @@ PanelWindow {
                     )
                 }
             }
+        }
+
+        // Subtle M3X Liquid Glass Fresnel Refraction Rim (active only on expanded notch, sheets, and OSD)
+        ShaderEffect {
+            id: glassRim
+            anchors.fill: parent
+            z: 20
+            visible: uStrength > 0.005
+            property vector2d uSize: Qt.vector2d(width, height)
+            property real uRadius: bar.notchBR
+            property real uTopRadius: bar.notchTopR
+            property real uStrength: bar.glassSurfaceActive ? 1.0 : 0.0
+            property color uTint: Theme.m3PrimaryTone
+            Behavior on uStrength {
+                NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+            }
+            fragmentShader: "../../shaders/glass_rim.frag.qsb"
         }
 
         // Base click handler: left-click pins/unpins expanded view; right-click toggles Quick Settings;

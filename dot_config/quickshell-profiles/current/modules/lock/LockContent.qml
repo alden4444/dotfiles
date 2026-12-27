@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import "../../theme"
 import "../../services"
 import "../../config"
@@ -34,6 +36,19 @@ Item {
         id: clk
         precision: SystemClock.Minutes
     }
+
+    FileView {
+        id: lockGlassFile
+        path: `${Quickshell.env("HOME")}/.config/quickshell/glass.json`
+        watchChanges: true
+        onFileChanged: reload()
+        JsonAdapter {
+            id: lockGlassCfg
+            property bool enabled: true
+        }
+    }
+    readonly property bool glassOn: lockGlassCfg.enabled
+    readonly property bool hasMedia: Media.hasPlayer && ((Media.player?.trackTitle ?? "") !== "")
 
     // ── 1. Wallpaper + Calm Flat M3 Dark Scrim (Pure Opaque M3X, No Blur Shaders) ──
     Rectangle {
@@ -90,7 +105,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Network.connected ? (Network.isWifi ? "wifi" : "lan") : "wifi_off"
+                text: Network.isWired ? "lan" : (Network.connected ? "wifi" : "wifi_off")
                 color: Network.connected ? Theme.m3OnSurface : Theme.alpha(Theme.m3OnSurfaceVariant, 0.5)
                 font.family: Theme.m3FontIcon
                 font.pixelSize: 16
@@ -221,6 +236,188 @@ Item {
             }
         }
 
+        // Lock-Screen M3X Now-Playing Media Card (shown only when a track is loaded)
+        Rectangle {
+            id: lockMediaCard
+            visible: root.hasMedia
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 348
+            height: 70
+            radius: 24
+            color: root.glassOn ? Theme.alpha(Theme.m3SurfaceContainerHigh, 0.80) : Theme.m3SurfaceContainerHigh
+
+            ShaderEffect {
+                anchors.fill: parent
+                visible: root.glassOn
+                property vector2d uSize: Qt.vector2d(width, height)
+                property real uRadius: parent.radius
+                property real uTopRadius: parent.radius
+                property real uStrength: root.glassOn ? 0.9 : 0.0
+                property color uTint: Theme.m3PrimaryTone
+                fragmentShader: "../../shaders/glass_rim.frag.qsb"
+            }
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: 11
+                anchors.rightMargin: 11
+                spacing: 11
+
+                Item {
+                    width: 48
+                    height: 48
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 14
+                        color: Theme.m3SecondaryContainer
+                        visible: lockArt.status !== Image.Ready
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "music_note"
+                            color: Theme.m3OnSecondaryContainer
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 20
+                            font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                        }
+                    }
+
+                    Image {
+                        id: lockArt
+                        anchors.fill: parent
+                        source: Media.player?.trackArtUrl ?? ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: false
+                        layer.enabled: true
+                    }
+                    Rectangle {
+                        id: lockArtMask
+                        anchors.fill: parent
+                        radius: 14
+                        visible: false
+                        layer.enabled: true
+                    }
+                    MultiEffect {
+                        anchors.fill: parent
+                        source: lockArt
+                        maskEnabled: true
+                        maskSource: lockArtMask
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1.0
+                        visible: lockArt.status === Image.Ready && lockArt.source.toString() !== ""
+                    }
+                }
+
+                Column {
+                    width: 162
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1
+
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: Media.player?.trackTitle ?? ""
+                        color: Theme.m3OnSurface
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 13
+                        font.variableAxes: ({ "wght": 700, "ROND": 100, "GRAD": 0 })
+                    }
+
+                    Text {
+                        width: parent.width
+                        visible: text !== ""
+                        elide: Text.ElideRight
+                        text: Media.player?.trackArtist ?? ""
+                        color: Theme.m3OnSurfaceVariant
+                        font.family: Theme.m3FontSans
+                        font.pixelSize: 11
+                        font.variableAxes: ({ "wght": 500, "ROND": 100, "GRAD": Theme.m3OpticalGrad })
+                    }
+                }
+
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+
+                    Rectangle {
+                        width: 28
+                        height: 28
+                        radius: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: lPrevMa.containsMouse ? Theme.m3SurfaceContainerHighest : "transparent"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "skip_previous"
+                            color: Theme.m3OnSurface
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 18
+                            font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                        }
+                        MouseArea {
+                            id: lPrevMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { Media.player?.previous(); pwField.forceActiveFocus(); }
+                        }
+                    }
+
+                    Rectangle {
+                        readonly property bool isPlaying: Media.player?.isPlaying ?? false
+                        width: 36
+                        height: 28
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: isPlaying ? 9 : 14
+                        color: Theme.m3PrimaryTone
+                        Behavior on radius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: parent.isPlaying ? "pause" : "play_arrow"
+                            color: Theme.m3OnPrimaryTone
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 18
+                            font.variableAxes: ({ "FILL": 1, "wght": 700, "GRAD": 0, "opsz": 20 })
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { Media.player?.togglePlaying(); pwField.forceActiveFocus(); }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 28
+                        height: 28
+                        radius: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: lNextMa.containsMouse ? Theme.m3SurfaceContainerHighest : "transparent"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "skip_next"
+                            color: Theme.m3OnSurface
+                            font.family: Theme.m3FontIcon
+                            font.pixelSize: 18
+                            font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                        }
+                        MouseArea {
+                            id: lNextMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { Media.player?.next(); pwField.forceActiveFocus(); }
+                        }
+                    }
+                }
+            }
+        }
+
         // Tonal User Identity Chip
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -272,9 +469,22 @@ Item {
             radius: root.hasError
                 ? Theme.m3CornerLarge
                 : (root.hasInput ? 28 : Theme.m3CornerLargeIncreased)
-            color: root.hasError ? Theme.m3ErrorContainer : Theme.m3SurfaceContainerHigh
+            color: root.hasError
+                ? Theme.m3ErrorContainer
+                : (root.glassOn ? Theme.alpha(Theme.m3SurfaceContainerHigh, 0.82) : Theme.m3SurfaceContainerHigh)
             border.width: (root.hasError || root.hasInput || pwField.activeFocus) ? 2 : 0
             border.color: root.hasError ? Theme.m3Error : Theme.m3PrimaryTone
+
+            ShaderEffect {
+                anchors.fill: parent
+                visible: root.glassOn && !root.hasError
+                property vector2d uSize: Qt.vector2d(width, height)
+                property real uRadius: parent.radius
+                property real uTopRadius: parent.radius
+                property real uStrength: (root.glassOn && !root.hasError) ? 0.85 : 0.0
+                property color uTint: Theme.m3PrimaryTone
+                fragmentShader: "../../shaders/glass_rim.frag.qsb"
+            }
 
             transform: Translate { id: shakeTx; x: 0 }
 

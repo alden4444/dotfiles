@@ -44,7 +44,7 @@ input_path = '~/.config/matugen/templates/gtk-4.0/gtk.css'
 output_path = '~/.config/gtk-4.0/gtk.css'
 
 [templates.gtk4_colors]
-input_path = '~/.config/matugen/templates/gtk-3.0/gtk.css'
+input_path = '~/.config/matugen/templates/gtk-3.0/colors.css'
 output_path = '~/.config/gtk-4.0/colors.css'
 
 [templates.gtk3]
@@ -52,8 +52,17 @@ input_path = '~/.config/matugen/templates/gtk-3.0/gtk.css'
 output_path = '~/.config/gtk-3.0/gtk.css'
 
 [templates.gtk3_colors]
-input_path = '~/.config/matugen/templates/gtk-3.0/gtk.css'
+input_path = '~/.config/matugen/templates/gtk-3.0/colors.css'
 output_path = '~/.config/gtk-3.0/colors.css'
+
+# ── Qt5 / Qt6 (qt5ct / qt6ct) ───────────────────────────────────────────────
+[templates.qt6ct]
+input_path = '~/.config/matugen/templates/qtct/m3x.conf'
+output_path = '~/.config/qt6ct/colors/m3x.conf'
+
+[templates.qt5ct]
+input_path = '~/.config/matugen/templates/qtct/m3x.conf'
+output_path = '~/.config/qt5ct/colors/m3x.conf'
 
 # ── Kitty ────────────────────────────────────────────────────────────────────
 [templates.kitty]

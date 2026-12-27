@@ -339,6 +339,8 @@ def main() -> int:
         HOME / ".config/kitty/colors",
         HOME / ".config/nvim/lua/m3x",
         HOME / ".config/matugen/generated/chrome-theme",
+        HOME / ".config/qt5ct/colors",
+        HOME / ".config/qt6ct/colors",
     ):
         out_dir.mkdir(parents=True, exist_ok=True)
 

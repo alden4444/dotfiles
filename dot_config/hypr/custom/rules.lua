@@ -39,9 +39,11 @@ hl.window_rule({ name = "float-lucid-settings", match = { class = "org.quickshel
 hl.window_rule({ name = "float-lucid-choosers", match = { class = "^(org\\.gnome\\.Nautilus|xdg-desktop-portal-gtk|xdg-desktop-portal-gnome|zenity|org\\.kde\\.kdialog|kdialog)$", title = "^(Choose an account picture|Choose a template|Choose a colour scheme|Export the palette|Add wallpaper|Save received files to|Send files|Send to .+)$" }, float = true, center = true })
 hl.layer_rule({ match = { namespace = "lucid-pointer" }, no_anim = true })
 
--- Pure opaque M3X floating top bar pills & sheets: disable compositor background blur
--- so soft MultiEffect drop shadows never pick up rectangular blur halos.
-hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = false })
+-- M3X Glass support on quickshell:bar: blur only frosted panels (alpha >= 0.60)
+-- so soft MultiEffect drop shadows (alpha <= 0.44) never pick up rectangular blur halos.
+hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = true })
+hl.layer_rule({ match = { namespace = "quickshell:bar" }, ignore_alpha = 0.60 })
+hl.layer_rule({ match = { namespace = "quickshell:bar" }, xray = false })
 hl.layer_rule({ match = { namespace = "quickshell:wallpaper" }, blur = false })
 
 -- Edge-flush floating XWayland apps (e.g. Roblox Studio / Wine at x = 2753, 1px from DP-3):
