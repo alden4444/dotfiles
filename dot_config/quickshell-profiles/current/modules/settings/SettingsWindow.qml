@@ -56,8 +56,8 @@ FloatingWindow {
         Rectangle {
             visible: !sr.first
             anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
-            height: 1
-            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
+            height: 2
+            color: Theme.m3Surface
         }
 
         Text {
@@ -110,8 +110,8 @@ FloatingWindow {
         Rectangle {
             visible: !tr.first
             anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
-            height: 1
-            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
+            height: 2
+            color: Theme.m3Surface
         }
 
         Text {
@@ -150,8 +150,8 @@ FloatingWindow {
         Rectangle {
             visible: !lr.first
             anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
-            height: 1
-            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
+            height: 2
+            color: Theme.m3Surface
         }
 
         Text {
@@ -207,8 +207,8 @@ FloatingWindow {
         Rectangle {
             visible: !txr.first
             anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
-            height: 1
-            color: Theme.alpha(Theme.m3OutlineVariant, 0.30)
+            height: 2
+            color: Theme.m3Surface
         }
 
         Text {
@@ -226,8 +226,8 @@ FloatingWindow {
             height: 34
             radius: 17
             color: Theme.m3SurfaceContainerHigh
-            border.width: tf.activeFocus ? 2 : 1
-            border.color: tf.activeFocus ? Theme.m3PrimaryTone : Theme.alpha(Theme.m3OutlineVariant, 0.35)
+            border.width: tf.activeFocus ? 2 : 0
+            border.color: Theme.m3PrimaryTone
             Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
             TextInput {
@@ -283,15 +283,6 @@ FloatingWindow {
             height: parent.height
             color: Theme.m3SurfaceContainerLowest
 
-            // Crisp 1px tonal hairline separating sidebar from content pane
-            Rectangle {
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: 1
-                color: Theme.alpha(Theme.m3OutlineVariant, 0.32)
-            }
-
             Column {
                 anchors.fill: parent
                 anchors.margins: 12
@@ -304,10 +295,8 @@ FloatingWindow {
                     height: 38
                     radius: 19
                     color: Theme.m3SurfaceContainerHigh
-                    border.width: searchField.activeFocus ? 2 : 1
-                    border.color: searchField.activeFocus
-                        ? Theme.m3PrimaryTone
-                        : Theme.alpha(Theme.m3OutlineVariant, 0.35)
+                    border.width: searchField.activeFocus ? 2 : 0
+                    border.color: Theme.m3PrimaryTone
                     Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
                     MouseArea {
@@ -553,7 +542,7 @@ FloatingWindow {
                     Rectangle {
                         width: parent.width
                         radius: 24
-                        color: Theme.m3SurfaceContainerLow
+                        color: Theme.m3SurfaceContainer
                         implicitHeight: headerRow.implicitHeight + 36
 
                         Row {
@@ -965,7 +954,7 @@ FloatingWindow {
                         Rectangle {
                             width: parent.width
                             radius: 22
-                            color: Theme.m3SurfaceContainerLow
+                            color: Theme.m3SurfaceContainer
                             implicitHeight: ccColsCol.implicitHeight
                             Column {
                                 id: ccColsCol
@@ -978,7 +967,7 @@ FloatingWindow {
                         Rectangle {
                             width: parent.width
                             radius: 22
-                            color: Theme.m3SurfaceContainerLow
+                            color: Theme.m3SurfaceContainer
                             implicitHeight: ccSizeCol.implicitHeight
                             Column {
                                 id: ccSizeCol
@@ -993,7 +982,7 @@ FloatingWindow {
                         Rectangle {
                             width: parent.width
                             radius: 22
-                            color: Theme.m3SurfaceContainerLow
+                            color: Theme.m3SurfaceContainer
                             implicitHeight: ccSecCol.implicitHeight
                             Column {
                                 id: ccSecCol
@@ -1008,7 +997,7 @@ FloatingWindow {
                         Rectangle {
                             width: parent.width
                             radius: 22
-                            color: Theme.m3SurfaceContainerLow
+                            color: Theme.m3SurfaceContainer
                             implicitHeight: tilesCol.implicitHeight
                             Column {
                                 id: tilesCol

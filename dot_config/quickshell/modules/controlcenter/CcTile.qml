@@ -33,7 +33,7 @@ Item {
         ? Theme.m3CornerMedium
         : (on ? height / 2 : Theme.m3CornerLargeIncreased)
 
-    readonly property color _bgColor: on ? Theme.m3PrimaryTone : Theme.m3SurfaceContainer
+    readonly property color _bgColor: on ? Theme.m3PrimaryTone : Theme.m3SurfaceContainerHigh
     readonly property color _inkColor: on ? Theme.m3OnPrimaryTone : Theme.m3OnSurface
     readonly property color _subColor: on
         ? Theme.alpha(Theme.m3OnPrimaryTone, 0.80)

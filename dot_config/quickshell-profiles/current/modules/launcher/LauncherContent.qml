@@ -164,10 +164,8 @@ Item {
             height: 48
             radius: 24
             color: Theme.m3SurfaceContainerHigh
-            border.width: field.activeFocus ? 2 : 1
-            border.color: field.activeFocus
-                ? Theme.m3PrimaryTone
-                : Theme.alpha(Theme.m3OutlineVariant, 0.38)
+            border.width: field.activeFocus ? 2 : 0
+            border.color: Theme.m3PrimaryTone
 
             Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 

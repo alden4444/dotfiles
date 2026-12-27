@@ -68,9 +68,7 @@ Item {
         height: 36
         width: statusRow.implicitWidth + 24
         radius: 18
-        color: Theme.m3SurfaceContainer
-        border.width: 1
-        border.color: Theme.alpha(Theme.m3OutlineVariant, 0.35)
+        color: Theme.m3SurfaceContainerHigh
 
         opacity: root.shown ? 1.0 : (LockState.unlocking ? 0.0 : 0.01)
         Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3DefaultEffectsMs) } }
@@ -229,9 +227,7 @@ Item {
             height: 34
             width: userRow.implicitWidth + 18
             radius: 17
-            color: Theme.m3SurfaceContainer
-            border.width: 1
-            border.color: Theme.alpha(Theme.m3OutlineVariant, 0.35)
+            color: Theme.m3SurfaceContainerHigh
 
             Row {
                 id: userRow
@@ -277,10 +273,8 @@ Item {
                 ? Theme.m3CornerLarge
                 : (root.hasInput ? 28 : Theme.m3CornerLargeIncreased)
             color: root.hasError ? Theme.m3ErrorContainer : Theme.m3SurfaceContainerHigh
-            border.width: (root.hasError || root.hasInput || pwField.activeFocus) ? 2 : 1
-            border.color: root.hasError
-                ? Theme.m3Error
-                : ((root.hasInput || pwField.activeFocus) ? Theme.m3PrimaryTone : Theme.alpha(Theme.m3OutlineVariant, 0.55))
+            border.width: (root.hasError || root.hasInput || pwField.activeFocus) ? 2 : 0
+            border.color: root.hasError ? Theme.m3Error : Theme.m3PrimaryTone
 
             transform: Translate { id: shakeTx; x: 0 }
 

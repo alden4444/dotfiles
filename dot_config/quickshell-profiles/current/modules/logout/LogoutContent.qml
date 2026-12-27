@@ -27,7 +27,7 @@ Item {
     function close() { GlobalState.logoutOpen = false; }
 
     function execute(id) {
-        if (id === "logout")        Hyprland.dispatch("exit");
+        if (id === "logout")        Hyprland.dispatch("hl.dsp.exit()");
         else if (id === "lock")     GlobalState.requestLock();
         else if (id === "suspend")  Quickshell.execDetached(["systemctl", "suspend"]);
         else if (id === "reboot")   Quickshell.execDetached(["systemctl", "reboot"]);

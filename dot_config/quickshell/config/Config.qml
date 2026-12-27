@@ -218,7 +218,7 @@ Singleton {
             property int islandPadding: 2
             property int islandRadius: 20
             property int islandRadiusOpen: 30
-            property int hyprGapsOut: 15
+            property int hyprGapsOut: 12
             property int gameBarHeight: 50
             property int gameClusterGap: 180
             // media
@@ -280,7 +280,7 @@ Singleton {
             property int radiusMedium: 14
             property int radiusLarge: 18
             property bool screenCorners: true
-            property int screenCornerRadius: 14
+            property int screenCornerRadius: 20
             property int surfaceTint: 4          // % ; surfaceBase step off black
             property int spacingUnit: 4
             property int iconSize: 18

@@ -107,8 +107,8 @@ Item {
                     color: cell.modelData.bg
                     border.color: cell.current
                         ? Theme.m3PrimaryTone
-                        : (cellMa.containsMouse ? Theme.m3Outline : Theme.alpha(Theme.m3OutlineVariant, 0.42))
-                    border.width: cell.current ? 2 : 1
+                        : (cellMa.containsMouse ? Theme.m3Outline : "transparent")
+                    border.width: cell.current ? 2 : (cellMa.containsMouse ? 2 : 0)
 
                     Behavior on radius {
                         NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }

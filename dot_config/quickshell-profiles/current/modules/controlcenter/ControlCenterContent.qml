@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Widgets
 import "../../theme"
+import "../../theme/M3Shapes.js" as M3Shapes
 import "../../config"
 import "../../services"
 import "../../components"
@@ -816,16 +818,26 @@ Item {
                             bottomLeftRadius: isLast ? 20 : 4
                             bottomRightRadius: isLast ? 20 : 4
 
-                            Rectangle {
+                            Item {
                                 id: nbadge
                                 anchors.left: parent.left
                                 anchors.top: parent.top
-                                anchors.leftMargin: 12
-                                anchors.topMargin: 11
-                                width: 32
-                                height: 32
-                                radius: 11
-                                color: Theme.m3PrimaryContainer
+                                anchors.leftMargin: 11
+                                anchors.topMargin: 10
+                                width: 34
+                                height: 34
+
+                                Shape {
+                                    anchors.fill: parent
+                                    antialiasing: true
+                                    preferredRendererType: Shape.CurveRenderer
+                                    ShapePath {
+                                        strokeWidth: 0
+                                        strokeColor: "transparent"
+                                        fillColor: Theme.m3PrimaryContainer
+                                        PathSvg { path: M3Shapes.scallopPath(34, 8, 0.10) }
+                                    }
+                                }
 
                                 IconImage {
                                     id: nImg
@@ -844,7 +856,7 @@ Item {
                                     color: Theme.m3OnPrimaryContainer
                                     font.family: Theme.m3FontIcon
                                     font.pixelSize: 16
-                                    font.variableAxes: ({ "FILL": 1, "wght": 500, "GRAD": 0, "opsz": 20 })
+                                    font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
                                 }
                             }
 

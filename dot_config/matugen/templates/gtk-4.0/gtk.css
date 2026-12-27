@@ -12,7 +12,7 @@
 
         --window-bg-color: {{colors.surface.light.hex}};
         --window-fg-color: {{colors.on_surface.light.hex}};
-        --window-radius: {{m3x.shape.corner_large_increased}}px;
+        --window-radius: 24px;
 
         --view-bg-color: {{colors.surface_container_lowest.light.hex}};
         --view-fg-color: {{colors.on_surface.light.hex}};
@@ -131,7 +131,7 @@
 
         --window-bg-color: {{colors.surface.dark.hex}};
         --window-fg-color: {{colors.on_surface.dark.hex}};
-        --window-radius: {{m3x.shape.corner_large_increased}}px;
+        --window-radius: 24px;
 
         --view-bg-color: {{colors.surface_container_lowest.dark.hex}};
         --view-fg-color: {{colors.on_surface.dark.hex}};

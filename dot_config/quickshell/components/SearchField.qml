@@ -14,8 +14,8 @@ Rectangle {
     implicitHeight: 42
     radius: height / 2
     color: Theme.m3SurfaceContainerHigh
-    border.width: input.activeFocus ? 2 : 1
-    border.color: input.activeFocus ? Theme.m3PrimaryTone : Theme.alpha(Theme.m3OutlineVariant, 0.40)
+    border.width: input.activeFocus ? 2 : 0
+    border.color: Theme.m3PrimaryTone
 
     Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 

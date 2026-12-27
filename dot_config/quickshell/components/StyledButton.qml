@@ -21,8 +21,7 @@ Rectangle {
     color: isAccent ? Theme.m3PrimaryTone
          : isTonal ? Theme.m3SecondaryContainer
          : Theme.m3SurfaceContainerHigh
-    border.width: (isAccent || isTonal) ? 0 : 1
-    border.color: Theme.alpha(Theme.m3OutlineVariant, 0.45)
+    border.width: 0
 
     Behavior on radius {
         NumberAnimation {

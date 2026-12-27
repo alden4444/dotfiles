@@ -171,8 +171,8 @@ Item {
                         color: "transparent"
                         border.color: cell.current
                             ? Theme.m3PrimaryTone
-                            : (cellMa.containsMouse ? Theme.m3Outline : Theme.alpha(Theme.m3OutlineVariant, 0.35))
-                        border.width: cell.current ? 2 : 1
+                            : (cellMa.containsMouse ? Theme.m3Outline : "transparent")
+                        border.width: cell.current ? 2 : (cellMa.containsMouse ? 2 : 0)
                         Behavior on border.color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
                     }
 

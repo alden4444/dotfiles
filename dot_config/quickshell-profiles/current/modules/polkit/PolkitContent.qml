@@ -121,10 +121,8 @@ Item {
             height: 46
             radius: root.statusIsError ? 14 : 23
             color: root.statusIsError ? Theme.m3ErrorContainer : Theme.m3SurfaceContainerHigh
-            border.width: (root.statusIsError || pwField.activeFocus) ? 2 : 1
-            border.color: root.statusIsError
-                ? Theme.m3Error
-                : (pwField.activeFocus ? Theme.m3PrimaryTone : Theme.alpha(Theme.m3OutlineVariant, 0.45))
+            border.width: (root.statusIsError || pwField.activeFocus) ? 2 : 0
+            border.color: root.statusIsError ? Theme.m3Error : Theme.m3PrimaryTone
 
             Behavior on radius {
                 NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier }

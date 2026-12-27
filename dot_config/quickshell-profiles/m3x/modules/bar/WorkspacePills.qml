@@ -148,7 +148,7 @@ Row {
                 id: wsMouse
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Hyprland.dispatch(`workspace ${slot.modelData}`)
+                onClicked: Hyprland.dispatch(`hl.dsp.focus({ workspace = "${slot.modelData}" })`)
             }
         }
     }

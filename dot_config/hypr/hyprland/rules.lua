@@ -77,8 +77,7 @@ hl.window_rule({match = {title = ".*\\.exe" }, immediate = true})
 hl.window_rule({match = {title = ".*minecraft.*" }, immediate = true})
 hl.window_rule({match = {class = "^(steam_app).*" }, immediate = true})
 
--- No shadow for tiled windows
-hl.window_rule({match = {float = 0 }, no_shadow = true})
+-- Allow tiled windows to cast soft M3X ambient elevation shadows (render_power <= 4)
 
 -- ######## Workspace rules ########
 local aoc_monitor = "desc:AOC CU34G2XP 1Q1Q7HA003288"

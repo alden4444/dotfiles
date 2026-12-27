@@ -151,8 +151,8 @@ PanelWindow {
                     anchors.fill: parent
                     acceptedButtons: Qt.NoButton
                     onWheel: wheel => {
-                        if (wheel.angleDelta.y > 0) Hyprland.dispatch("workspace r-1");
-                        else if (wheel.angleDelta.y < 0) Hyprland.dispatch("workspace r+1");
+                        if (wheel.angleDelta.y > 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "r-1" })');
+                        else if (wheel.angleDelta.y < 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "r+1" })');
                     }
                 }
             }

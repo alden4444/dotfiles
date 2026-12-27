@@ -3,81 +3,137 @@ import Quickshell
 import Quickshell.Hyprland
 import "../../theme"
 
-// Material 3 Expressive Morphing Workspace Pills:
-// Inactive = compact 8px rounded squircle in m3SurfaceContainerHigh;
-// Active   = expanded stadium pill in m3PrimaryTone with m3OnPrimaryTone ink.
+// Official Material 3 Expressive Shape-Only Workspace Indicator (zero plain "1 2 3 4" text list):
+// - Active workspace on this monitor: spring-expands with overshoot into a thick 38x18 primary pill
+// - Occupied inactive workspace: 16x11 soft tonal capsule (m3SecondaryContainer)
+// - Empty inactive workspace: 8x8 compact tonal dot (m3SurfaceContainerHighest)
 Row {
     id: root
 
     required property var screen
-    property int pillHeight: 24
-    spacing: 6
+    property int pillHeight: 20
+    spacing: 7
 
-    readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
+    readonly property var monitor: screen ? Hyprland.monitorFor(screen) : null
+    readonly property int activeId: (monitor && monitor.activeWorkspace) ? monitor.activeWorkspace.id : 1
+    readonly property var overshootCurve: Theme.springCurve(0.52, 8)
+    readonly property int overshootMs: 390
+    property int _rev: 0
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            const n = ev ? (ev.name || "") : "";
+            if (n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2"
+                || n === "workspace" || n === "workspacev2" || n === "focusedmon" || n === "focusedmonv2") {
+                Hyprland.refreshWorkspaces();
+                root._rev++;
+            }
+        }
+    }
+
+    readonly property var occupiedMap: {
+        const _ = root._rev;
+        const map = ({});
+        const vals = Hyprland.workspaces ? (Hyprland.workspaces.values || []) : [];
+        for (let i = 0; i < vals.length; i++) {
+            const w = vals[i];
+            if (!w || w.id <= 0) continue;
+            const winCount = (w.lastIpcObject && w.lastIpcObject.windows !== undefined)
+                ? w.lastIpcObject.windows
+                : 1;
+            if (winCount > 0)
+                map[w.id] = true;
+        }
+        return map;
+    }
+
+    readonly property var slots: {
+        const ids = [1, 2, 3, 4, 5];
+        const occ = Object.keys(root.occupiedMap);
+        for (let i = 0; i < occ.length; i++) {
+            const n = parseInt(occ[i]);
+            if (n > 0 && ids.indexOf(n) < 0) ids.push(n);
+        }
+        if (root.activeId > 0 && ids.indexOf(root.activeId) < 0)
+            ids.push(root.activeId);
+        ids.sort((a, b) => a - b);
+        return ids;
+    }
 
     Repeater {
-        model: {
-            const mon = root.monitor;
-            return Hyprland.workspaces.values
-                .filter(w => w.id > 0 && mon && w.monitor && w.monitor.id === mon.id)
-                .sort((a, b) => a.id - b.id);
-        }
+        model: root.slots
 
-        delegate: Rectangle {
-            id: pill
-            required property var modelData
+        delegate: Item {
+            id: slot
+            required property int modelData
 
-            readonly property bool isActive: root.monitor
-                && root.monitor.activeWorkspace
-                && root.monitor.activeWorkspace.id === modelData.id
+            readonly property bool isActive: modelData === root.activeId
+            readonly property bool isOccupied: Boolean(root.occupiedMap[modelData])
+            readonly property bool hovered: slotHover.hovered
+            readonly property bool pressed: slotMouse.pressed
 
-            height: root.pillHeight
-            width: isActive
-                ? Math.max(height + 14, label.implicitWidth + 20)
-                : Math.max(height, label.implicitWidth + 12)
-            radius: pillMa.pressed ? 6 : (isActive ? height / 2 : 8)
-            color: isActive
-                ? Theme.m3PrimaryTone
-                : (pillHover.hovered ? Theme.m3SurfaceContainerHighest : Theme.m3SurfaceContainerHigh)
+            width: isActive ? 42 : (isOccupied ? 18 : 11)
+            height: 24
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
 
             Behavior on width {
                 NumberAnimation {
-                    duration: Theme.dur(Theme.m3FastSpatialMs)
+                    duration: Theme.dur(root.overshootMs)
                     easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.m3FastSpatialBezier
+                    easing.bezierCurve: root.overshootCurve
                 }
             }
-            Behavior on radius {
-                NumberAnimation {
-                    duration: Theme.dur(Theme.m3FastSpatialMs)
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.m3FastSpatialBezier
-                }
+
+            HoverHandler {
+                id: slotHover
+                cursorShape: Qt.PointingHandCursor
             }
-            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
-            HoverHandler { id: pillHover; cursorShape: Qt.PointingHandCursor }
-
-            Text {
-                id: label
+            Rectangle {
                 anchors.centerIn: parent
-                text: pill.modelData.name
-                color: pill.isActive ? Theme.m3OnPrimaryTone : Theme.m3OnSurfaceVariant
-                font.family: Theme.m3FontSans
-                font.pixelSize: 12
-                font.features: ({ "tnum": 1 })
-                font.variableAxes: ({
-                    "wght": pill.isActive ? 700 : 500,
-                    "GRAD": Theme.m3OpticalGrad,
-                    "ROND": 100
-                })
+                width: slot.pressed ? (slot.isActive ? 34 : 13)
+                     : (slot.isActive ? 42 : (slot.isOccupied ? (slot.hovered ? 20 : 18) : (slot.hovered ? 12 : 9)))
+                height: slot.pressed ? 15
+                      : (slot.isActive ? 20 : (slot.isOccupied ? 12 : (slot.hovered ? 12 : 9)))
+                radius: slot.pressed ? 5 : height / 2
+                color: slot.isActive
+                    ? Theme.m3PrimaryTone
+                    : (slot.isOccupied
+                        ? (slot.hovered ? Theme.m3TertiaryContainer : Theme.m3SecondaryContainer)
+                        : (slot.hovered ? Theme.m3Outline : Theme.m3SurfaceContainerHighest))
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3OvershootMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3OvershootBezier
+                    }
+                }
+                Behavior on height {
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3OvershootMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3OvershootBezier
+                    }
+                }
+                Behavior on radius {
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3FastSpatialMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastSpatialBezier
+                    }
+                }
+                Behavior on color {
+                    ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+                }
             }
 
             MouseArea {
-                id: pillMa
+                id: slotMouse
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Hyprland.dispatch(`workspace ${pill.modelData.id}`)
+                onClicked: Hyprland.dispatch(`hl.dsp.focus({ workspace = "${slot.modelData}" })`)
             }
         }
     }

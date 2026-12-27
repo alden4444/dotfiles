@@ -379,6 +379,60 @@ Singleton {
     readonly property var m3DefaultEffectsBezier: _m3SpringSpline(m3DefaultEffectsDamping, m3DefaultEffectsStiffness)
     readonly property int m3DefaultEffectsMs: _m3SpringMs(m3DefaultEffectsDamping, m3DefaultEffectsStiffness)
 
+    // Expressive underdamped spring with unmistakable physical overshoot (workspace morph, OSD, notification pop)
+    readonly property var m3OvershootBezier: _m3SpringSpline(0.52, 740)
+    readonly property int m3OvershootMs: _m3SpringMs(0.52, 740)
+
+    // Borderless M3X Ambient Elevation Shadows
+    readonly property color m3ShadowColor: Qt.rgba(0, 0, 0, 0.48)
+    readonly property color m3ShadowPillColor: Qt.rgba(0, 0, 0, 0.40)
+    readonly property real m3ShadowBlur: 1.0
+    readonly property int m3ShadowPillY: 4
+    readonly property int m3ShadowPillMax: 26
+    readonly property int m3ShadowSheetY: 10
+    readonly property int m3ShadowSheetMax: 44
+
+    // Official M3 Expressive Cookie / Scallop SVG Shape Generator (`r(theta) = R * (1 + amp * cos(lobes * theta))`)
+    // Pure analytical Hermite-to-Bezier spline (4 segments per lobe), zero new QML types required.
+    function m3ScallopPath(size, lobes, amp) {
+        const s = Math.max(8, size || 40);
+        const k = Math.max(4, lobes || 8);
+        const a = (amp !== undefined) ? amp : 0.10;
+        const cx = s / 2;
+        const cy = s / 2;
+        const R = (s / 2) / (1 + a);
+        const segs = k * 4;
+        const dth = (Math.PI * 2) / segs;
+
+        function pt(th) {
+            const r = R * (1 + a * Math.cos(k * th));
+            const dr = -R * a * k * Math.sin(k * th);
+            const c = Math.cos(th);
+            const sn = Math.sin(th);
+            return {
+                x: cx + r * c,
+                y: cy + r * sn,
+                tx: dr * c - r * sn,
+                ty: dr * sn + r * c
+            };
+        }
+
+        const p0 = pt(0);
+        let d = `M ${p0.x.toFixed(2)},${p0.y.toFixed(2)}`;
+        let prev = p0;
+        const scale = dth / 3;
+        for (let i = 1; i <= segs; i++) {
+            const cur = (i === segs) ? p0 : pt(i * dth);
+            const c1x = prev.x + prev.tx * scale;
+            const c1y = prev.y + prev.ty * scale;
+            const c2x = cur.x - cur.tx * scale;
+            const c2y = cur.y - cur.ty * scale;
+            d += ` C ${c1x.toFixed(2)},${c1y.toFixed(2)} ${c2x.toFixed(2)},${c2y.toFixed(2)} ${cur.x.toFixed(2)},${cur.y.toFixed(2)}`;
+            prev = cur;
+        }
+        return d + " Z";
+    }
+
     function _applyM3Tokens(raw) {
         if (!raw) return;
         let d = null;

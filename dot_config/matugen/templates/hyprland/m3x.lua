@@ -49,11 +49,11 @@ return {
         full                  = {{m3x.shape.corner_full}},
     },
     geometry = {
-        gaps_in        = 6,
+        gaps_in        = 8,
         gaps_out       = 12,
-        border_size    = 1,
-        rounding       = {{m3x.shape.corner_large_increased}},
-        rounding_power = 2.0,
+        border_size    = 2,
+        rounding       = 24,
+        rounding_power = 2.2,
     },
     motion = {
         -- Fast decisive initial impulse (low x1, high y1), subtle physical settle, zero sluggish tail

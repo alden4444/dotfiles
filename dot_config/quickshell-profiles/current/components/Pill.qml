@@ -1,13 +1,14 @@
 import QtQuick
 import "../theme"
 
-// Official Material 3 Expressive Tonal Stadium Pill.
+// Official Material 3 Expressive Borderless Tonal Stadium Pill.
 Surface {
     id: root
 
     fill: Theme.m3SurfaceContainer
     radius: Theme.m3CornerFull
-    hairline: true
+    hairline: false
+    floating: true
 
     Behavior on implicitWidth {
         NumberAnimation {

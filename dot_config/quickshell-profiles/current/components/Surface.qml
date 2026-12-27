@@ -2,14 +2,15 @@ import QtQuick
 import QtQuick.Effects
 import "../theme"
 
-// Official Material 3 Expressive Tonal Surface Container.
+// Official Material 3 Expressive Borderless Tonal Surface Container.
+// Separates layers purely through tonal elevation and soft ambient shadows (zero 1px hairlines).
 Item {
     id: root
 
     property color fill: Theme.m3SurfaceContainer
     property int radius: Theme.m3CornerLargeIncreased
-    property bool hairline: true
-    property color hairlineColor: Theme.alpha(Theme.m3OutlineVariant, 0.40)
+    property bool hairline: false
+    property color hairlineColor: "transparent"
     property bool floating: false
 
     default property alias content: holder.data
@@ -25,10 +26,10 @@ Item {
         layer.enabled: root.floating && Theme.shadows
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Theme.shadow
-            shadowBlur: Theme.shadowBlur
-            shadowVerticalOffset: Theme.shadowY
-            blurMax: Theme.shadowBlurMax
+            shadowColor: Qt.rgba(0, 0, 0, 0.44)
+            shadowBlur: 1.0
+            shadowVerticalOffset: 4
+            blurMax: 26
             autoPaddingEnabled: true
         }
     }
