@@ -1,11 +1,11 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../theme"
-import "../../theme/M3Shapes.js" as M3Shapes
 import "../../config"
 import "../../services"
 import "../../components"
@@ -19,13 +19,12 @@ import "../logout"
 import "../polkit"
 import "../calendar"
 
-// Material 3 Expressive Floating Top Bar + Surface Host (one per connected monitor).
-// Idle M3X architecture (zero flat full-width strip, zero 1px hairline borders, zero telemetry clutter):
-//   1. Left Floating Pill Cluster: Soft squircle Launcher badge + Expressive shape-only morphing Workspace strip
-//   2. Centre Floating Pill Cluster: Bold stacked Google Sans Flex variable-font Clock & Date + active Media capsule
-//   3. Right Floating Pill Cluster: Expressive active-status squircle/pill badges (Modes/DND, Network, Bluetooth, Audio)
-//   4. Borderless Tonal Sheet Host (Quick Settings, Launcher, Calendar, Power, Wallpaper, Theme, Polkit)
-//   5. Floating Bottom-Centre Spring-Overshoot OSD Pill + Top-Right Oversized-Radius M3X Notification Card
+// Minimal Material 3 Expressive Top-Centre Morphing Clock Pill (one per monitor).
+// At rest: ONLY a single sculpted M3X tonal capsule centred at the top with the
+// expressive Google Sans Flex clock (plus a subtle 4-pill M3 waveform only while
+// music plays). Zero extra side bars, zero 1px hairline borders, zero clutter.
+// Hover / click-to-pin expands into Media + Date; OSD, Notifications, Quick Settings,
+// Launcher, Calendar, and system sheets morph seamlessly in place from this one pill.
 PanelWindow {
     id: bar
 
@@ -40,30 +39,36 @@ PanelWindow {
     readonly property bool barShown: GlobalState.barVisible || morphWanted || osdWanted || notifWanted
     visible: barShown
 
-    // 12px top margin + 46px centre pill = 58px; Hyprland adds 12px gaps_out below -> symmetric 12px gap above & below!
-    readonly property int topGap: 12
-    readonly property int sideGap: 16
-    readonly property int pillH: 46
-    readonly property int centerPillH: 48
-    readonly property bool barForm: GameMode.enabled
     readonly property var overshootCurve: Theme.springCurve(0.52, 8)
     readonly property int overshootMs: 390
 
     exclusiveZone: (!barShown || !GlobalState.barVisible) ? 0
-                 : (barForm ? Config.gameBarHeight : (topGap + centerPillH + 4))
+                 : barForm ? gameBarH
+                 : notchMode ? Math.max(0, topGap + collapsedH - gapsOut)
+                 : Math.max(0, topGap * 2 + collapsedH - gapsOut)
 
     implicitHeight: modelData?.height ?? 1600
     color: "transparent"
     WlrLayershell.keyboardFocus: morphWanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     mask: Region {
-        item: bar.morphWanted ? backdrop : leftCluster
-        Region { item: !bar.morphWanted ? centerCluster : null }
-        Region { item: !bar.morphWanted ? rightCluster : null }
-        Region { item: (!bar.morphWanted && bar.notifWanted) ? notifCard : null }
+        item: bar.morphWanted ? backdrop : notch
+        Region { item: (!bar.morphWanted && transientHost.shown) ? transientHost : null }
     }
 
+    property bool pinned: false
+    readonly property bool expanded: hover.hovered || pinned
     readonly property bool playing: Media.player?.isPlaying ?? false
+    readonly property bool vizActive: Config.clockViz && playing && !barForm
+
+    property bool closeGuard: false
+    Timer {
+        id: closeGuardTimer
+        interval: Theme.dur(Theme.dSpring) + 80
+        onTriggered: bar.closeGuard = false
+    }
+    onMorphWantedChanged: if (!morphWanted) { closeGuard = true; closeGuardTimer.restart(); }
+
     readonly property bool onFocusedMon: {
         const foc = Hyprland.focusedMonitor?.name ?? "";
         if (foc !== "") return foc === (modelData?.name ?? "");
@@ -79,20 +84,102 @@ PanelWindow {
     readonly property bool calendarWanted: GlobalState.calendarOpen && onFocusedMon && !polkitWanted
     readonly property bool morphWanted: polkitWanted || launcherWanted || ccWanted || wallpaperWanted || themeWanted || logoutWanted || calendarWanted
 
-    readonly property bool osdWanted: OsdState.active && (OsdState.screen === "" || OsdState.screen === (modelData?.name ?? "") || (OsdState.screen === "" && onFocusedMon))
-    readonly property bool notifWanted: !morphWanted && onFocusedMon && Notifications.showing !== null
+    readonly property bool osdWanted: !morphWanted && OsdState.active
+        && (OsdState.screen === (modelData?.name ?? "") || (OsdState.screen === "" && onFocusedMon))
+    readonly property bool notifWanted: !morphWanted && !osdWanted && onFocusedMon && Notifications.showing !== null
+
+    readonly property bool barForm: GameMode.enabled
+    readonly property bool notchMode: Config.notchMode && !barForm
+
+    // Smooth single-outline shape morph clocks (floating M3X pill <-> optional notch <-> game bar)
+    property real notchT: (notchMode && !morphWanted && !osdWanted && !notifWanted) ? 1 : 0
+    Behavior on notchT {
+        enabled: bar.morphAnim
+        NumberAnimation {
+            duration: Theme.dur(bar.overshootMs)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: bar.overshootCurve
+        }
+    }
+
+    property bool morphAnim: true
+    onBarFormChanged: if (barForm) { morphAnim = false; morphAnimTimer.restart(); }
+    Timer { id: morphAnimTimer; interval: 90; onTriggered: bar.morphAnim = true }
+
+    property real barT: barForm ? 1 : 0
+    Behavior on barT {
+        enabled: bar.morphAnim
+        NumberAnimation {
+            duration: Theme.dur(bar.overshootMs)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: bar.overshootCurve
+        }
+    }
+
+    readonly property real flushT: Math.max(barT, notchT)
+    readonly property real notchBR: Math.min(notch.rad, notch.height / 2)
+    readonly property real notchFlareRaw: Math.max(0, Math.min(Config.notchFlare, notch.height - notchBR, notch.width / 2))
+    readonly property real notchFlareEff: notchFlareRaw * Math.max(0, 2 * notchT - 1)
+    readonly property real notchTopR: notch.rad * Math.max(0, 1 - 2 * notchT)
+
+    function notchPath(bw, h, tr, br, fr) {
+        var W = bw + 2 * fr;
+        var L = fr, R = W - fr;
+        var eps = 0.01;
+        var p;
+        if (fr > eps)      p = "M 0,0 A " + fr + "," + fr + " 0 0 1 " + L + "," + fr;
+        else if (tr > eps) p = "M " + L + "," + tr;
+        else               p = "M " + L + ",0";
+
+        if (br > eps) {
+            p += " L " + L + "," + (h - br);
+            p += " A " + br + "," + br + " 0 0 0 " + (L + br) + "," + h;
+            p += " L " + (R - br) + "," + h;
+            p += " A " + br + "," + br + " 0 0 0 " + R + "," + (h - br);
+        } else {
+            p += " L " + L + "," + h + " L " + R + "," + h;
+        }
+
+        if (fr > eps) {
+            p += " L " + R + "," + fr;
+            p += " A " + fr + "," + fr + " 0 0 1 " + W + ",0";
+        } else if (tr > eps) {
+            p += " L " + R + "," + tr;
+            p += " A " + tr + "," + tr + " 0 0 0 " + (R - tr) + ",0";
+            p += " L " + (L + tr) + ",0";
+            p += " A " + tr + "," + tr + " 0 0 0 " + L + "," + tr;
+        } else {
+            p += " L " + R + ",0";
+        }
+        return p + " Z";
+    }
+
+    readonly property int gameBarH: Config.gameBarHeight
+    readonly property int gameClusterGap: Config.gameClusterGap
+    readonly property int topGap: Config.islandGap
+    readonly property int gapsOut: Config.hyprGapsOut
+    readonly property int collapsedH: Math.max(40, Config.barHeight + 3)
+    readonly property int collapsedW: Math.max(
+        116,
+        Math.ceil(timeText.implicitWidth + (vizActive ? (viz.implicitWidth + 10) : 0) + 46)
+    )
+
+    readonly property int mediaColW: Math.max(152, Config.mediaTitleWidth + 48)
+    readonly property int expandedH: Math.max(112, Config.islandExpandedHeight + 7)
+    readonly property int expandedArtSize: Math.min(Config.mediaArtSize, expandedH - 32)
+    readonly property int expandedW: Math.max(
+        Config.islandMinWidth,
+        40 + (expandedArtSize + 14 + mediaColW) + 18 + (dateStrip.width + 24)
+    )
 
     readonly property int launcherW: Config.launcherWidth
     readonly property int calendarW: Config.calendarWidth
     readonly property int wallpaperW: Config.wallpaperPickerWidth
     readonly property int morphW: calendarWanted ? calendarW : (wallpaperWanted ? wallpaperW : launcherW)
+    readonly property int notifW: 424
+    readonly property int osdW: 356
 
-    SystemClock {
-        id: sysclock
-        precision: Config.clockSeconds ? SystemClock.Seconds : SystemClock.Minutes
-    }
-
-    // Click-outside dismiss backdrop when a panel sheet is open
+    // Click-outside dismiss backdrop while a panel sheet is morphed open
     MouseArea {
         id: backdrop
         anchors.fill: parent
@@ -112,19 +199,44 @@ PanelWindow {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // 1. LEFT FLOATING TONAL CLUSTER: Launcher Squircle + Expressive Workspaces
+    // THE SINGLE TOP-CENTRE M3X MORPHING CLOCK PILL
     // ══════════════════════════════════════════════════════════════════════════
     Item {
-        id: leftCluster
-        visible: GlobalState.barVisible
-        anchors.left: parent.left
-        anchors.leftMargin: bar.sideGap
+        id: notch
         anchors.top: parent.top
-        anchors.topMargin: bar.topGap + 1
-        height: bar.pillH
-        width: leftRow.implicitWidth + 18
+        anchors.topMargin: bar.topGap * (1 - bar.flushT)
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        width: bar.barForm ? (modelData?.width ?? bar.expandedW)
+             : bar.morphWanted ? bar.morphW
+             : (bar.notifWanted || bar.osdWanted) ? transientHost.contentW
+             : bar.expanded ? bar.expandedW : bar.collapsedW
+
+        height: bar.barForm ? bar.gameBarH
+              : bar.morphWanted ? morphHost.contentHeight
+              : (bar.notifWanted || bar.osdWanted) ? transientHost.contentH
+              : bar.expanded ? bar.expandedH : bar.collapsedH
+
+        readonly property real openRad: 32
+        readonly property real closedRad: bar.collapsedH / 2
+        readonly property real rad: bar.barForm ? 0
+              : Math.min(
+                    width / 2,
+                    height / 2,
+                    closedRad + (openRad - closedRad)
+                        * Math.max(0, Math.min(1, (height - bar.collapsedH) / Math.max(1, bar.expandedH - bar.collapsedH)))
+                )
 
         Behavior on width {
+            enabled: bar.morphAnim
+            NumberAnimation {
+                duration: Theme.dur(bar.overshootMs)
+                easing.type: Easing.Bezier
+                easing.bezierCurve: bar.overshootCurve
+            }
+        }
+        Behavior on height {
+            enabled: bar.morphAnim
             NumberAnimation {
                 duration: Theme.dur(bar.overshootMs)
                 easing.type: Easing.Bezier
@@ -132,97 +244,370 @@ PanelWindow {
             }
         }
 
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.m3SurfaceContainer
-            antialiasing: true
-            layer.enabled: Theme.shadows
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.40)
-                shadowBlur: 1.0
-                shadowVerticalOffset: 4
-                blurMax: 26
-                autoPaddingEnabled: true
+        opacity: 0
+        transform: Translate { id: dropT; y: -20 }
+        Component.onCompleted: dropAnim.start()
+        ParallelAnimation {
+            id: dropAnim
+            NumberAnimation {
+                target: notch
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.dur(Theme.m3DefaultEffectsMs)
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: dropT
+                property: "y"
+                from: -20
+                to: 0
+                duration: Theme.dur(bar.overshootMs)
+                easing.type: Easing.Bezier
+                easing.bezierCurve: bar.overshootCurve
             }
         }
 
-        Row {
-            id: leftRow
-            anchors.centerIn: parent
-            spacing: 12
+        // Borderless M3X Tonal Surface + Soft Ambient Drop Shadow (zero 1px hairlines)
+        Shape {
+            id: notchFill
+            readonly property real over: 4 * bar.notchT
+            anchors.top: parent.top
+            anchors.topMargin: -over
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: notch.width + 2 * bar.notchFlareEff
+            height: notch.height + over
+            antialiasing: true
+            preferredRendererType: Shape.CurveRenderer
+            layer.enabled: Theme.shadows
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: Qt.rgba(0, 0, 0, 0.44)
+                shadowBlur: 1.0
+                shadowVerticalOffset: 5
+                blurMax: 32
+                autoPaddingEnabled: true
+            }
 
-            // Expressive 8-Lobe M3X Cookie Scallop Launcher Badge (rotates 22.5° on hover/open)
-            Item {
-                id: launchBadge
-                width: 34
-                height: 34
-                anchors.verticalCenter: parent.verticalCenter
-                scale: launchMa.pressed ? 0.88 : 1.0
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Theme.dur(Theme.m3FastSpatialMs)
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.m3FastSpatialBezier
-                    }
+            ShapePath {
+                strokeWidth: 0
+                strokeColor: "transparent"
+                fillColor: bar.notifWanted ? notifIsland.containerColor
+                         : bar.osdWanted ? Theme.m3SurfaceContainerHigh
+                         : (bar.notchT > 0.6 && !bar.expanded && !bar.morphWanted) ? Theme.base
+                         : Theme.m3SurfaceContainer
+                Behavior on fillColor {
+                    ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
                 }
-
-                HoverHandler { id: launchHover; cursorShape: Qt.PointingHandCursor }
-
-                Shape {
-                    anchors.fill: parent
-                    antialiasing: true
-                    preferredRendererType: Shape.CurveRenderer
-                    rotation: (bar.launcherWanted || launchHover.hovered) ? 22.5 : 0
-
-                    Behavior on rotation {
-                        NumberAnimation {
-                            duration: Theme.dur(bar.overshootMs)
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: bar.overshootCurve
-                        }
-                    }
-
-                    ShapePath {
-                        strokeWidth: 0
-                        strokeColor: "transparent"
-                        fillColor: bar.launcherWanted
-                            ? Theme.m3PrimaryTone
-                            : (launchHover.hovered ? Theme.m3PrimaryTone : Theme.m3PrimaryContainer)
-                        Behavior on fillColor { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
-                        PathSvg { path: M3Shapes.scallopPath(34, 8, 0.105) }
-                    }
+                PathSvg {
+                    path: bar.notchPath(
+                        notch.width,
+                        notch.height + notchFill.over,
+                        bar.notchTopR,
+                        bar.notchBR,
+                        bar.notchFlareEff
+                    )
                 }
+            }
+        }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: "apps"
-                    color: bar.launcherWanted ? Theme.m3OnPrimaryTone : Theme.m3OnPrimaryContainer
-                    font.family: Theme.m3FontIcon
-                    font.pixelSize: 18
-                    font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+        // Base click handler: left-click pins/unpins expanded view; right-click toggles Quick Settings;
+        // middle-click toggles play/pause.
+        MouseArea {
+            id: pinArea
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            enabled: !bar.morphWanted && !bar.notifWanted && !bar.osdWanted && !bar.barForm
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton) GlobalState.toggleControlCenter();
+                else if (mouse.button === Qt.MiddleButton) Media.player?.togglePlaying();
+                else bar.pinned = !bar.pinned;
+            }
+        }
+
+        // Main island content: minimal centred clock when collapsed; M3X Media + Clock/Date when expanded
+        RowLayout {
+            id: barRow
+            anchors.fill: parent
+            property real pad: (bar.expanded && !bar.barForm) ? 6 : 0
+            Behavior on pad {
+                NumberAnimation {
+                    duration: Theme.dur(bar.overshootMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: bar.overshootCurve
                 }
+            }
+            anchors.leftMargin: 14 + pad
+            anchors.rightMargin: 14 + pad
+            anchors.topMargin: pad
+            anchors.bottomMargin: pad
+            spacing: 0
 
-                MouseArea {
-                    id: launchMa
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: GlobalState.toggleLauncher()
+            readonly property bool yielded: bar.osdWanted || bar.notifWanted || (bar.morphWanted && !bar.barForm)
+            opacity: yielded ? 0 : 1
+            enabled: !yielded
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.dur(Theme.m3FastEffectsMs)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.m3FastEffectsBezier
                 }
             }
 
-            // Expressive Shape-Only Morphing Workspace Indicator (scroll cycles workspaces)
-            Item {
-                width: wsStrip.implicitWidth + 4
-                height: 28
-                anchors.verticalCenter: parent.verticalCenter
+            Item { Layout.fillWidth: bar.barForm }
 
-                Workspaces {
-                    id: wsStrip
+            // LEFT ZONE: M3X Media Card (revealed only on hover/pin expand, or in Game Mode bar)
+            Item {
+                id: leftZone
+                readonly property real artSize: bar.barForm
+                    ? Math.max(20, Math.min(bar.expandedArtSize, bar.gameBarH - 14))
+                    : bar.expandedArtSize
+
+                property real zw: !(bar.expanded || bar.barForm) ? 0
+                    : bar.barForm
+                      ? (artSize + 12 + bar.mediaColW + 12)
+                      : (artSize + 14 + bar.mediaColW + 10)
+
+                Layout.preferredWidth: Math.max(0, zw)
+                Layout.fillHeight: true
+                clip: true
+                opacity: (bar.expanded || bar.barForm) ? 1 : 0
+
+                Behavior on zw {
+                    NumberAnimation {
+                        duration: Theme.dur(bar.overshootMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: bar.overshootCurve
+                    }
+                }
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.dur(Theme.m3FastEffectsMs)
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.m3FastEffectsBezier
+                    }
+                }
+
+                RowLayout {
+                    id: mediaRow
+                    anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    screen: bar.modelData
+                    width: leftZone.width
+                    spacing: 14
+                    transform: Translate { id: mediaT; y: 0 }
+
+                    // Album Art (rounded M3X container)
+                    Item {
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.preferredWidth: leftZone.artSize
+                        Layout.preferredHeight: leftZone.artSize
+                        implicitWidth: leftZone.artSize
+                        implicitHeight: leftZone.artSize
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Math.min(20, leftZone.artSize * 0.26)
+                            color: Theme.m3SecondaryContainer
+                            opacity: artImg.ready ? 0 : 1
+                            Behavior on opacity {
+                                NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "music_note"
+                                color: Theme.m3OnSecondaryContainer
+                                font.family: Theme.m3FontIcon
+                                font.pixelSize: 24
+                                font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 24 })
+                            }
+                        }
+
+                        Image {
+                            id: artImg
+                            readonly property bool ready: status === Image.Ready && source.toString() !== ""
+                            anchors.fill: parent
+                            source: Media.player?.trackArtUrl ?? ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            visible: false
+                            layer.enabled: true
+                        }
+
+                        Rectangle {
+                            id: artMask
+                            anchors.fill: parent
+                            radius: Math.min(20, leftZone.artSize * 0.26)
+                            visible: false
+                            layer.enabled: true
+                        }
+
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: artImg
+                            maskEnabled: true
+                            maskSource: artMask
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1.0
+                            opacity: artImg.ready ? 1 : 0
+                            visible: opacity > 0
+                            Behavior on opacity {
+                                NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+                            }
+                        }
+                    }
+
+                    // Track Metadata + M3X Morphing Play/Pause Transport
+                    Column {
+                        id: metaCol
+                        Layout.alignment: Qt.AlignVCenter
+                        readonly property real lineW: width
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: bar.mediaColW
+                        spacing: 2
+
+                        Text {
+                            width: metaCol.lineW
+                            text: Media.player?.trackTitle ?? "Nothing playing"
+                            color: Theme.m3OnSurface
+                            elide: Text.ElideRight
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 14
+                            font.variableAxes: ({ "wght": 720, "ROND": 100, "GRAD": 0 })
+                        }
+
+                        Text {
+                            width: metaCol.lineW
+                            visible: text !== ""
+                            text: (Config.mediaShowArtist && (Media.player?.trackArtist ?? "") !== "")
+                                ? Media.player.trackArtist
+                                : ((Config.mediaShowAlbum && (Media.player?.trackAlbum ?? "") !== "")
+                                    ? Media.player.trackAlbum : "")
+                            color: Theme.m3OnSurfaceVariant
+                            elide: Text.ElideRight
+                            font.family: Theme.m3FontSans
+                            font.pixelSize: 12
+                            font.variableAxes: ({ "wght": 540, "ROND": 100, "GRAD": Theme.m3OpticalGrad })
+                        }
+
+                        Item {
+                            visible: Config.mediaShowTransport && !bar.barForm
+                            width: metaCol.lineW
+                            height: visible ? 32 : 0
+
+                            Row {
+                                anchors.bottom: parent.bottom
+                                spacing: 6
+
+                                Rectangle {
+                                    readonly property bool canPrev: Media.player?.canGoPrevious ?? false
+                                    width: 30
+                                    height: 26
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    radius: prevMa.pressed ? 8 : 13
+                                    scale: prevMa.pressed ? 0.90 : 1.0
+                                    color: (canPrev && prevMa.containsMouse) ? Theme.m3SurfaceContainerHighest : "transparent"
+                                    Behavior on radius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                                    Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "skip_previous"
+                                        color: parent.canPrev ? Theme.m3OnSurface : Theme.alpha(Theme.m3OnSurfaceVariant, 0.38)
+                                        font.family: Theme.m3FontIcon
+                                        font.pixelSize: 19
+                                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                                    }
+
+                                    MouseArea {
+                                        id: prevMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        enabled: parent.canPrev
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Media.player?.previous()
+                                    }
+                                }
+
+                                // Expressive M3X Morphing Primary Play/Pause Pill
+                                Rectangle {
+                                    readonly property bool canPlay: Media.player?.canTogglePlaying ?? Media.hasPlayer
+                                    width: 40
+                                    height: 26
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    radius: playMa.pressed ? 7 : (bar.playing ? 9 : 13)
+                                    scale: playMa.pressed ? 0.90 : 1.0
+                                    color: canPlay ? Theme.m3PrimaryTone : Theme.m3SurfaceContainerHighest
+
+                                    Behavior on radius {
+                                        NumberAnimation {
+                                            duration: Theme.dur(bar.overshootMs)
+                                            easing.type: Easing.Bezier
+                                            easing.bezierCurve: bar.overshootCurve
+                                        }
+                                    }
+                                    Behavior on scale {
+                                        NumberAnimation {
+                                            duration: Theme.dur(Theme.m3FastSpatialMs)
+                                            easing.type: Easing.Bezier
+                                            easing.bezierCurve: Theme.m3FastSpatialBezier
+                                        }
+                                    }
+                                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: bar.playing ? "pause" : "play_arrow"
+                                        color: parent.canPlay ? Theme.m3OnPrimaryTone : Theme.m3OnSurfaceVariant
+                                        font.family: Theme.m3FontIcon
+                                        font.pixelSize: 18
+                                        font.variableAxes: ({ "FILL": 1, "wght": 700, "GRAD": 0, "opsz": 20 })
+                                    }
+
+                                    MouseArea {
+                                        id: playMa
+                                        anchors.fill: parent
+                                        enabled: parent.canPlay
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Media.player?.togglePlaying()
+                                    }
+                                }
+
+                                Rectangle {
+                                    readonly property bool canNext: Media.player?.canGoNext ?? false
+                                    width: 30
+                                    height: 26
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    radius: nextMa.pressed ? 8 : 13
+                                    scale: nextMa.pressed ? 0.90 : 1.0
+                                    color: (canNext && nextMa.containsMouse) ? Theme.m3SurfaceContainerHighest : "transparent"
+                                    Behavior on radius { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                                    Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.m3FastSpatialMs); easing.type: Easing.Bezier; easing.bezierCurve: Theme.m3FastSpatialBezier } }
+                                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "skip_next"
+                                        color: parent.canNext ? Theme.m3OnSurface : Theme.alpha(Theme.m3OnSurfaceVariant, 0.38)
+                                        font.family: Theme.m3FontIcon
+                                        font.pixelSize: 19
+                                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
+                                    }
+
+                                    MouseArea {
+                                        id: nextMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        enabled: parent.canNext
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Media.player?.next()
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 MouseArea {
@@ -230,543 +615,377 @@ PanelWindow {
                     acceptedButtons: Qt.NoButton
                     onWheel: wheel => {
                         const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y;
-                        if (dy > 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "r-1" })');
-                        else if (dy < 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "r+1" })');
+                        if (Config.mediaScrollSwitch && bar.expanded && dy !== 0)
+                            leftZone.switchTrack(dy < 0 ? -1 : 1);
+                    }
+                }
+
+                property int slideDir: -1
+                property bool scrollSwitch: false
+                function switchTrack(dir) {
+                    const p = Media.player;
+                    if (!p || mediaCooldown.running) return;
+                    if (dir < 0 ? !p.canGoNext : !p.canGoPrevious) return;
+                    leftZone.slideDir = dir;
+                    leftZone.scrollSwitch = true;
+                    if (dir < 0) p.next(); else p.previous();
+                    mediaCooldown.restart();
+                }
+                Timer { id: mediaCooldown; interval: 300 }
+
+                property string curTitle: Media.player?.trackTitle ?? ""
+                onCurTitleChanged: {
+                    if (leftZone.scrollSwitch) mediaSlideIn.restart();
+                    else mediaCrossfade.restart();
+                    leftZone.scrollSwitch = false;
+                }
+
+                SequentialAnimation {
+                    id: mediaSlideIn
+                    readonly property int dist: 18
+                    PropertyAction { target: mediaT; property: "y"; value: -leftZone.slideDir * mediaSlideIn.dist }
+                    PropertyAction { target: mediaRow; property: "opacity"; value: 0.4 }
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: mediaT
+                            property: "y"
+                            to: 0
+                            duration: Theme.dur(bar.overshootMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: bar.overshootCurve
+                        }
+                        NumberAnimation {
+                            target: mediaRow
+                            property: "opacity"
+                            to: 1
+                            duration: Theme.dur(Theme.m3FastEffectsMs)
+                        }
+                    }
+                }
+
+                SequentialAnimation {
+                    id: mediaCrossfade
+                    PropertyAction { target: mediaT; property: "y"; value: 0 }
+                    PropertyAction { target: mediaRow; property: "opacity"; value: 0 }
+                    NumberAnimation {
+                        target: mediaRow
+                        property: "opacity"
+                        to: 1
+                        duration: Theme.dur(Theme.m3DefaultEffectsMs)
                     }
                 }
             }
-        }
-    }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // 2. CENTRE FLOATING TONAL CLUSTER: Stacked Variable-Font Clock & Date + Media
-    // ══════════════════════════════════════════════════════════════════════════
-    Item {
-        id: centerCluster
-        visible: GlobalState.barVisible
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: bar.topGap
-        height: bar.centerPillH
-        width: centerRow.implicitWidth + 14
+            Item { Layout.preferredWidth: bar.barForm ? bar.gameClusterGap : 0 }
 
-        Behavior on width {
-            NumberAnimation {
-                duration: Theme.dur(bar.overshootMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: bar.overshootCurve
-            }
-        }
+            // CENTRE (collapsed) -> RIGHT (expanded): Expressive Google Sans Flex Clock + M3X Date Strip
+            Item {
+                id: clock
+                Layout.fillWidth: !bar.barForm
+                Layout.preferredWidth: bar.barForm ? timeRow.width : 0
+                Layout.fillHeight: true
 
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.m3SurfaceContainer
-            antialiasing: true
-            layer.enabled: Theme.shadows
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.40)
-                shadowBlur: 1.0
-                shadowVerticalOffset: 4
-                blurMax: 26
-                autoPaddingEnabled: true
-            }
-        }
-
-        Row {
-            id: centerRow
-            anchors.centerIn: parent
-            spacing: 8
-
-            // Bold Expressive Stacked Variable-Font Clock & Date Pill
-            Rectangle {
-                id: clockPill
-                height: 36
-                width: Math.max(clockStack.implicitWidth + 28, 98)
-                anchors.verticalCenter: parent.verticalCenter
-                radius: clockMa.pressed ? 10 : (bar.calendarWanted ? 12 : 18)
-                scale: clockMa.pressed ? 0.95 : 1.0
-                color: bar.calendarWanted
-                    ? Theme.m3PrimaryTone
-                    : (clockHover.hovered ? Theme.m3SurfaceContainerHigh : "transparent")
-
-                Behavior on radius {
+                property real expandT: (bar.expanded && !bar.barForm) ? 1 : 0
+                Behavior on expandT {
                     NumberAnimation {
                         duration: Theme.dur(bar.overshootMs)
                         easing.type: Easing.Bezier
                         easing.bezierCurve: bar.overshootCurve
                     }
                 }
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Theme.dur(Theme.m3FastSpatialMs)
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.m3FastSpatialBezier
+
+                Rectangle {
+                    id: clockBtn
+                    readonly property real sf: (bar.expanded && !bar.barForm) ? (26.0 / 16.0) : 1.0
+                    x: bar.barForm
+                        ? (clock.width - width) / 2
+                        : barRow.width / 2 - clock.x - width / 2 + clock.expandT * (barRow.width - width) / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(timeRow.width * sf, (bar.expanded && !bar.barForm) ? dateStrip.width : 0) + 24
+                    height: (bar.expanded && !bar.barForm) ? 90 : 34
+                    radius: 22
+                    visible: bar.expanded || bar.barForm
+                    color: clockMa.containsMouse ? Theme.m3SurfaceContainerHigh : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: Theme.dur(bar.overshootMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: bar.overshootCurve
+                        }
                     }
                 }
-                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
 
-                HoverHandler { id: clockHover; cursorShape: Qt.PointingHandCursor }
+                Row {
+                    id: timeRow
+                    property real shift: (bar.expanded && !bar.barForm) ? -22 : 0
+                    Behavior on shift {
+                        NumberAnimation {
+                            duration: Theme.dur(bar.overshootMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: bar.overshootCurve
+                        }
+                    }
+                    x: clockBtn.x + (clockBtn.width - width) / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: shift
+                    spacing: dotWrap.act ? 9 : 0
+                    Behavior on spacing {
+                        NumberAnimation {
+                            duration: Theme.dur(bar.overshootMs)
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: bar.overshootCurve
+                        }
+                    }
 
-                Column {
-                    id: clockStack
-                    anchors.centerIn: parent
-                    spacing: -2
+                    // Centered M3 Rounded Pill Waveform (appears beside time ONLY while music plays & collapsed)
+                    Item {
+                        id: dotWrap
+                        readonly property bool act: bar.vizActive && !bar.expanded
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: act ? viz.implicitWidth : 0
+                        height: 14
+                        opacity: act ? 1 : 0
+                        scale: act ? 1 : 0.3
+                        transformOrigin: Item.Center
+                        clip: true
 
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: Theme.dur(bar.overshootMs)
+                                easing.type: Easing.Bezier
+                                easing.bezierCurve: bar.overshootCurve
+                            }
+                        }
+                        Behavior on opacity {
+                            NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+                        }
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: Theme.dur(bar.overshootMs)
+                                easing.type: Easing.Bezier
+                                easing.bezierCurve: bar.overshootCurve
+                            }
+                        }
+
+                        Row {
+                            id: viz
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: 14
+                            spacing: 2.4
+
+                            Repeater {
+                                model: 4
+                                Rectangle {
+                                    required property int index
+                                    width: 2.8
+                                    radius: 1.4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: Theme.m3PrimaryTone
+                                    height: 4
+
+                                    SequentialAnimation on height {
+                                        running: dotWrap.act
+                                        loops: Animation.Infinite
+                                        NumberAnimation {
+                                            from: 4
+                                            to: 13
+                                            duration: 380 + index * 115
+                                            easing.type: Easing.InOutSine
+                                        }
+                                        NumberAnimation {
+                                            from: 13
+                                            to: 4
+                                            duration: 380 + index * 115
+                                            easing.type: Easing.InOutSine
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Expressive Google Sans Flex Clock
                     Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        id: timeText
+                        anchors.verticalCenter: parent.verticalCenter
                         text: Qt.formatDateTime(
                             sysclock.date,
-                            (Config.clock24h ? "HH:mm" : "h:mm") + (Config.clockSeconds ? ":ss" : "")
+                            (Config.clock24h ? "HH:mm" : "h:mm")
+                                + (Config.clockSeconds ? ":ss" : "")
+                                + (Config.clock24h ? "" : " AP")
                         )
-                        color: bar.calendarWanted ? Theme.m3OnPrimaryTone : Theme.m3PrimaryTone
+                        color: Theme.m3PrimaryTone
                         font.family: Theme.m3FontSans
-                        font.pixelSize: 17
-                        font.letterSpacing: -0.5
+                        font.pixelSize: 16
+                        font.letterSpacing: -0.35
                         font.features: ({ "tnum": 1 })
                         font.variableAxes: ({
-                            "wght": 780,
+                            "wght": 760,
                             "ROND": 100,
-                            "wdth": 105,
+                            "wdth": 104,
                             "GRAD": 0,
                             "opsz": 24
                         })
+                        renderType: Text.QtRendering
+                        transformOrigin: Item.Center
+                        scale: (bar.expanded && !bar.barForm) ? (26.0 / 16.0) : 1.0
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: Theme.dur(bar.overshootMs)
+                                easing.type: Easing.Bezier
+                                easing.bezierCurve: bar.overshootCurve
+                            }
+                        }
+
+                        SystemClock {
+                            id: sysclock
+                            precision: Config.clockSeconds ? SystemClock.Seconds : SystemClock.Minutes
+                        }
+                    }
+                }
+
+                // M3X Tonal Date Strip (revealed below clock on hover/pin expand)
+                Row {
+                    id: dateStrip
+                    readonly property int cellH: 38
+                    x: clockBtn.x + (clockBtn.width - width) / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: 22
+                    visible: Config.dateKnobShow
+                    opacity: (bar.expanded && !bar.barForm) ? 1 : 0
+                    Behavior on opacity {
+                        NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
                     }
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Qt.formatDateTime(sysclock.date, "ddd, d MMM")
-                        color: bar.calendarWanted
-                            ? Theme.alpha(Theme.m3OnPrimaryTone, 0.80)
-                            : Theme.m3OnSurfaceVariant
-                        font.family: Theme.m3FontSans
-                        font.pixelSize: 10
-                        font.letterSpacing: 0.2
-                        font.variableAxes: ({
-                            "wght": 600,
-                            "ROND": 100,
-                            "GRAD": Theme.m3OpticalGrad
-                        })
+                    Item {
+                        id: knob
+                        readonly property int cells: Config.dateKnobDays
+                        readonly property real dTheta: Config.dateKnobAngle * Math.PI / 180
+                        readonly property int cellW: 32
+                        width: cells * cellW
+                        height: dateStrip.cellH
+
+                        Repeater {
+                            model: knob.cells
+                            Item {
+                                id: dayCell
+                                required property int index
+                                readonly property int off: index - Math.floor(knob.cells / 2)
+                                readonly property real ct: Math.cos(dayCell.off * knob.dTheta)
+                                readonly property var d: {
+                                    var b = new Date(sysclock.date);
+                                    b.setDate(b.getDate() + dayCell.off);
+                                    return b;
+                                }
+                                readonly property bool today: dayCell.off === 0
+
+                                width: knob.cellW
+                                height: knob.height
+                                x: knob.width / 2 - width / 2 + dayCell.off * knob.cellW
+                                visible: ct > 0.03
+                                opacity: Math.pow(Math.max(0, ct), 1.6)
+
+                                Rectangle {
+                                    visible: dayCell.today
+                                    anchors.centerIn: parent
+                                    width: parent.width + 4
+                                    height: dateStrip.cellH
+                                    radius: 12
+                                    color: Theme.m3PrimaryContainer
+                                }
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 0
+
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: dayCell.today
+                                            ? Qt.formatDateTime(dayCell.d, "ddd").toUpperCase()
+                                            : Qt.formatDateTime(dayCell.d, "ddd").charAt(0)
+                                        color: dayCell.today
+                                            ? Theme.alpha(Theme.m3OnPrimaryContainer, 0.78)
+                                            : Theme.m3OnSurfaceVariant
+                                        font.family: Theme.m3FontSans
+                                        font.pixelSize: 9
+                                        font.variableAxes: ({
+                                            "wght": dayCell.today ? 760 : 540,
+                                            "ROND": 100
+                                        })
+                                    }
+
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: Qt.formatDateTime(dayCell.d, "d")
+                                        color: dayCell.today
+                                            ? Theme.m3OnPrimaryContainer
+                                            : Theme.m3OnSurface
+                                        font.family: Theme.m3FontSans
+                                        font.pixelSize: dayCell.today ? 14 : 12
+                                        font.features: ({ "tnum": 1 })
+                                        font.variableAxes: ({
+                                            "wght": dayCell.today ? 780 : 560,
+                                            "ROND": 100
+                                        })
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
                 MouseArea {
                     id: clockMa
-                    anchors.fill: parent
+                    anchors.fill: clockBtn
+                    enabled: bar.expanded || bar.barForm
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: GlobalState.toggleCalendar()
                 }
             }
 
-            // Dynamic Active Media Capsule (shown ONLY while music is actively playing — zero idle clutter)
-            Rectangle {
-                id: mediaCapsule
-                visible: bar.playing
-                height: 34
-                width: bar.playing ? Math.min(184, mediaInner.implicitWidth + 20) : 0
-                anchors.verticalCenter: parent.verticalCenter
-                radius: mediaMa.pressed ? 9 : 12
-                scale: mediaMa.pressed ? 0.95 : 1.0
-                color: Theme.m3SecondaryContainer
-                clip: true
+            Item { Layout.fillWidth: bar.barForm }
+        }
 
-                Behavior on radius {
-                    NumberAnimation {
-                        duration: Theme.dur(Theme.m3FastSpatialMs)
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.m3FastSpatialBezier
-                    }
-                }
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Theme.dur(Theme.m3FastSpatialMs)
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.m3FastSpatialBezier
-                    }
-                }
-
-                Row {
-                    id: mediaInner
-                    anchors.centerIn: parent
-                    spacing: 6
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "graphic_eq"
-                        color: Theme.m3OnSecondaryContainer
-                        font.family: Theme.m3FontIcon
-                        font.pixelSize: 16
-                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
-                    }
-
-                    Text {
-                        width: Math.min(136, implicitWidth)
-                        anchors.verticalCenter: parent.verticalCenter
-                        elide: Text.ElideRight
-                        text: Media.player?.trackTitle ?? ""
-                        color: Theme.m3OnSecondaryContainer
-                        font.family: Theme.m3FontSans
-                        font.pixelSize: 12
-                        font.variableAxes: ({ "wght": 600, "ROND": 100, "GRAD": Theme.m3OpticalGrad })
-                    }
-                }
-
-                MouseArea {
-                    id: mediaMa
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.MiddleButton) Media.player?.togglePlaying();
-                        else GlobalState.toggleControlCenter();
-                    }
-                    onWheel: wheel => {
-                        const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y;
-                        if (dy > 0) Media.player?.previous();
-                        else if (dy < 0) Media.player?.next();
-                    }
-                }
-            }
+        HoverHandler {
+            id: hover
+            enabled: !bar.morphWanted && !bar.notifWanted && !bar.osdWanted && !bar.barForm && !bar.closeGuard
         }
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // 3. RIGHT FLOATING TONAL CLUSTER: Active-Only Expressive Status Containers
+    // IN-PLACE TRANSIENT HOST: M3X OSD & M3X Oversized-Radius Notifications
     // ══════════════════════════════════════════════════════════════════════════
     Item {
-        id: rightCluster
-        visible: GlobalState.barVisible
-        anchors.right: parent.right
-        anchors.rightMargin: bar.sideGap
+        id: transientHost
+        readonly property bool shown: bar.notifWanted || bar.osdWanted
+        readonly property int contentH: bar.notifWanted ? (notifIsland.implicitHeight + 32)
+              : bar.osdWanted ? 64
+              : bar.collapsedH
+        readonly property int contentW: bar.notifWanted ? bar.notifW
+              : bar.osdWanted ? (OsdState.kind === "mode" ? Math.max(220, osdIsland.modeWidth + 44) : bar.osdW)
+              : bar.collapsedW
+        readonly property bool overflow: bar.barForm && contentH > bar.gameBarH
+
         anchors.top: parent.top
-        anchors.topMargin: bar.topGap + 1
-        height: bar.pillH
-        width: rightRow.implicitWidth + 16
-        scale: rightMa.pressed ? 0.96 : 1.0
-
-        Behavior on width {
-            NumberAnimation {
-                duration: Theme.dur(bar.overshootMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: bar.overshootCurve
-            }
-        }
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.dur(Theme.m3FastSpatialMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3FastSpatialBezier
-            }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: rightHover.hovered ? Theme.m3SurfaceContainerHigh : Theme.m3SurfaceContainer
-            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
-            antialiasing: true
-            layer.enabled: Theme.shadows
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.40)
-                shadowBlur: 1.0
-                shadowVerticalOffset: 4
-                blurMax: 26
-                autoPaddingEnabled: true
-            }
-        }
-
-        HoverHandler { id: rightHover; cursorShape: Qt.PointingHandCursor }
-
-        Row {
-            id: rightRow
-            anchors.centerIn: parent
-            spacing: 6
-
-            // A. Active Mode / Unread Notification Soft Squircle (hidden when idle & zero notifications)
-            Rectangle {
-                readonly property bool hasNotifs: Notifications.list.length > 0
-                visible: GlobalState.dnd || NightLight.enabled || hasNotifs
-                height: 30
-                width: notifCountTxt.visible ? (notifBadgeRow.implicitWidth + 16) : 30
-                anchors.verticalCenter: parent.verticalCenter
-                radius: 10
-                color: Theme.m3TertiaryContainer
-
-                Row {
-                    id: notifBadgeRow
-                    anchors.centerIn: parent
-                    spacing: 4
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: GlobalState.dnd ? "do_not_disturb_on"
-                            : (Notifications.list.length > 0 ? "notifications_active" : "nightlight")
-                        color: Theme.m3OnTertiaryContainer
-                        font.family: Theme.m3FontIcon
-                        font.pixelSize: 16
-                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
-                    }
-
-                    Text {
-                        id: notifCountTxt
-                        visible: !GlobalState.dnd && Notifications.list.length > 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: String(Notifications.list.length)
-                        color: Theme.m3OnTertiaryContainer
-                        font.family: Theme.m3FontSans
-                        font.pixelSize: 11
-                        font.features: ({ "tnum": 1 })
-                        font.variableAxes: ({ "wght": 700, "ROND": 100 })
-                    }
-                }
-            }
-
-            // B. Active Network Soft Squircle (shown only when connected or Wi-Fi active)
-            Rectangle {
-                visible: Network.connected || Network.wifiEnabled
-                width: 30
-                height: 30
-                anchors.verticalCenter: parent.verticalCenter
-                radius: 11
-                color: Theme.m3SecondaryContainer
-
-                Text {
-                    anchors.centerIn: parent
-                    text: Network.isWired ? "lan" : (Network.connected ? "wifi" : "wifi_off")
-                    color: Theme.m3OnSecondaryContainer
-                    font.family: Theme.m3FontIcon
-                    font.pixelSize: 16
-                    font.variableAxes: ({ "FILL": Network.connected ? 1 : 0, "wght": 600, "GRAD": 0, "opsz": 20 })
-                }
-            }
-
-            // C. Active Connected Bluetooth Circle (shown ONLY when a Bluetooth device is actively connected)
-            Rectangle {
-                visible: Bluetooth.enabled && Bluetooth.hasConnection
-                width: 30
-                height: 30
-                anchors.verticalCenter: parent.verticalCenter
-                radius: 15
-                color: Theme.m3SecondaryContainer
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "bluetooth_connected"
-                    color: Theme.m3OnSecondaryContainer
-                    font.family: Theme.m3FontIcon
-                    font.pixelSize: 16
-                    font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
-                }
-            }
-
-            // D. Primary Audio Output Pill (morphs from stadium pill -> soft squircle when Quick Settings opens)
-            Rectangle {
-                height: 30
-                width: audioPillRow.implicitWidth + 18
-                anchors.verticalCenter: parent.verticalCenter
-                radius: bar.ccWanted ? 10 : (Audio.muted ? 9 : 15)
-                color: bar.ccWanted
-                    ? Theme.m3PrimaryTone
-                    : (Audio.muted ? Theme.m3ErrorContainer : Theme.m3PrimaryContainer)
-
-                Behavior on radius {
-                    NumberAnimation {
-                        duration: Theme.dur(bar.overshootMs)
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: bar.overshootCurve
-                    }
-                }
-                Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
-
-                Row {
-                    id: audioPillRow
-                    anchors.centerIn: parent
-                    spacing: 5
-
-                    readonly property color ink: bar.ccWanted
-                        ? Theme.m3OnPrimaryTone
-                        : (Audio.muted ? Theme.m3OnErrorContainer : Theme.m3OnPrimaryContainer)
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Audio.muted ? "volume_off" : (Audio.volume > 0.5 ? "volume_up" : (Audio.volume > 0 ? "volume_down" : "volume_mute"))
-                        color: audioPillRow.ink
-                        font.family: Theme.m3FontIcon
-                        font.pixelSize: 16
-                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Audio.muted ? "Mute" : `${Math.round(Audio.volume * 100)}%`
-                        color: audioPillRow.ink
-                        font.family: Theme.m3FontSans
-                        font.pixelSize: 11
-                        font.features: ({ "tnum": 1 })
-                        font.variableAxes: ({ "wght": 700, "ROND": 100, "GRAD": 0 })
-                    }
-                }
-            }
-
-            // E. Battery Pill (only when laptop / UPS battery hardware is present)
-            Rectangle {
-                visible: Battery.available
-                height: 30
-                width: batPillRow.implicitWidth + 16
-                anchors.verticalCenter: parent.verticalCenter
-                radius: 15
-                color: Battery.low ? Theme.m3ErrorContainer : Theme.m3SecondaryContainer
-
-                Row {
-                    id: batPillRow
-                    anchors.centerIn: parent
-                    spacing: 4
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Battery.charging ? "battery_charging_full" : (Battery.low ? "battery_alert" : "battery_full")
-                        color: Battery.low ? Theme.m3OnErrorContainer : Theme.m3OnSecondaryContainer
-                        font.family: Theme.m3FontIcon
-                        font.pixelSize: 15
-                        font.variableAxes: ({ "FILL": 1, "wght": 600, "GRAD": 0, "opsz": 20 })
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: `${Battery.percentage}%`
-                        color: Battery.low ? Theme.m3OnErrorContainer : Theme.m3OnSecondaryContainer
-                        font.family: Theme.m3FontSans
-                        font.pixelSize: 11
-                        font.features: ({ "tnum": 1 })
-                        font.variableAxes: ({ "wght": 700, "ROND": 100 })
-                    }
-                }
-            }
-        }
-
-        MouseArea {
-            id: rightMa
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: GlobalState.toggleControlCenter()
-            onWheel: wheel => {
-                const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y;
-                if (dy === 0) return;
-                const step = (dy > 0 ? Config.volumeStep : -Config.volumeStep) / 100;
-                Audio.setVolume(Math.max(0, Math.min(1, Audio.volume + step)));
-            }
-        }
-    }
-
-    // ══════════════════════════════════════════════════════════════════════════
-    // 4. FLOATING BOTTOM-CENTRE SPRING-OVERSHOOT OSD PILL
-    // ══════════════════════════════════════════════════════════════════════════
-    Item {
-        id: osdCard
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 64
+        anchors.topMargin: bar.topGap * (1 - bar.flushT)
         anchors.horizontalCenter: parent.horizontalCenter
-        width: OsdState.kind === "mode" ? Math.max(210, osdIsland.modeWidth + 44) : 356
-        height: 62
-        visible: opacity > 0.01
-        opacity: bar.osdWanted ? 1.0 : 0.0
-        scale: bar.osdWanted ? 1.0 : 0.84
-        transformOrigin: Item.Bottom
-
-        transform: Translate {
-            y: bar.osdWanted ? 0 : 26
-            Behavior on y {
-                NumberAnimation {
-                    duration: Theme.dur(bar.overshootMs)
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: bar.overshootCurve
-                }
-            }
-        }
+        clip: !bar.barForm
+        width: bar.barForm ? contentW : notch.width
+        height: bar.barForm ? Math.max(bar.gameBarH, contentH) : notch.height
 
         Behavior on width {
+            enabled: bar.barForm
             NumberAnimation {
                 duration: Theme.dur(bar.overshootMs)
                 easing.type: Easing.Bezier
                 easing.bezierCurve: bar.overshootCurve
             }
         }
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.dur(Theme.m3FastEffectsMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3FastEffectsBezier
-            }
-        }
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.dur(bar.overshootMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: bar.overshootCurve
-            }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.m3SurfaceContainerHigh
-            antialiasing: true
-            layer.enabled: Theme.shadows
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.48)
-                shadowBlur: 1.0
-                shadowVerticalOffset: 10
-                blurMax: 44
-                autoPaddingEnabled: true
-            }
-        }
-
-        OsdIsland {
-            id: osdIsland
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 18
-        }
-    }
-
-    // ══════════════════════════════════════════════════════════════════════════
-    // 5. TOP-RIGHT OVERSIZED-RADIUS TONAL NOTIFICATION CARD
-    // ══════════════════════════════════════════════════════════════════════════
-    Item {
-        id: notifCard
-        anchors.top: parent.top
-        anchors.topMargin: bar.topGap + bar.centerPillH + 10
-        anchors.right: parent.right
-        anchors.rightMargin: bar.sideGap
-        width: 404
-        height: notifIsland.implicitHeight + 32
-        visible: opacity > 0.01
-        opacity: bar.notifWanted ? 1.0 : 0.0
-        scale: bar.notifWanted ? 1.0 : 0.90
-        transformOrigin: Item.TopRight
-
-        transform: Translate {
-            x: bar.notifWanted ? 0 : 32
-            Behavior on x {
-                NumberAnimation {
-                    duration: Theme.dur(bar.overshootMs)
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: bar.overshootCurve
-                }
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.dur(Theme.m3FastEffectsMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3FastEffectsBezier
-            }
-        }
-        Behavior on scale {
+        Behavior on height {
+            enabled: bar.barForm
             NumberAnimation {
                 duration: Theme.dur(bar.overshootMs)
                 easing.type: Easing.Bezier
@@ -776,42 +995,62 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
-            radius: 32
-            color: notifIsland.containerColor
-            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: 32
+            bottomRightRadius: 32
+            color: bar.notifWanted ? notifIsland.containerColor : Theme.m3SurfaceContainerHigh
             antialiasing: true
+            visible: transientHost.overflow
+            opacity: transientHost.shown ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+            }
             layer.enabled: Theme.shadows
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.48)
+                shadowColor: Qt.rgba(0, 0, 0, 0.46)
                 shadowBlur: 1.0
-                shadowVerticalOffset: 10
-                blurMax: 44
+                shadowVerticalOffset: 8
+                blurMax: 36
                 autoPaddingEnabled: true
             }
         }
 
         NotificationIsland {
             id: notifIsland
-            anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
+            width: bar.notifW - 32
             notif: Notifications.showing
+            opacity: bar.notifWanted ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+            }
+        }
+
+        OsdIsland {
+            id: osdIsland
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            width: OsdState.kind === "mode" ? osdIsland.modeWidth : (bar.osdW - 28)
+            opacity: bar.osdWanted ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+            }
         }
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // 6. BORDERLESS TONAL PANEL SHEET HOST (Quick Settings, Launcher, Calendar…)
+    // IN-PLACE PANEL MORPH HOST (Quick Settings, Launcher, Calendar, Pickers…)
     // ══════════════════════════════════════════════════════════════════════════
     Item {
         id: morphHost
         anchors.top: parent.top
-        anchors.topMargin: bar.topGap + bar.centerPillH + 10
-        x: bar.ccWanted
-            ? Math.max(bar.sideGap, bar.width - width - bar.sideGap)
-            : Math.round((bar.width - width) / 2)
+        anchors.topMargin: (notch.height + 8) * bar.barT + bar.topGap * (1 - bar.flushT)
+        anchors.horizontalCenter: parent.horizontalCenter
 
         readonly property int contentHeight: bar.polkitWanted ? (polkitContent.implicitHeight + 32)
               : bar.launcherWanted ? (launcher.implicitHeight + 32)
@@ -822,46 +1061,19 @@ PanelWindow {
               : bar.calendarWanted ? (calendarContent.implicitHeight + 32)
               : 0
 
-        width: bar.morphW
-        height: contentHeight
-        visible: opacity > 0.01
-        opacity: bar.morphWanted ? 1.0 : 0.0
-        scale: bar.morphWanted ? 1.0 : 0.94
-        transformOrigin: bar.ccWanted ? Item.TopRight : Item.Top
-
-        transform: Translate {
-            y: bar.morphWanted ? 0 : -12
-            Behavior on y {
-                NumberAnimation {
-                    duration: Theme.dur(bar.overshootMs)
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: bar.overshootCurve
-                }
-            }
-        }
+        width: bar.barForm ? bar.morphW : notch.width
+        height: bar.barForm ? contentHeight : notch.height
 
         Behavior on width {
+            enabled: bar.barForm
             NumberAnimation {
-                duration: Theme.dur(Theme.m3DefaultSpatialMs)
+                duration: Theme.dur(bar.overshootMs)
                 easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3DefaultSpatialBezier
+                easing.bezierCurve: bar.overshootCurve
             }
         }
         Behavior on height {
-            NumberAnimation {
-                duration: Theme.dur(Theme.m3FastSpatialMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3FastSpatialBezier
-            }
-        }
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.dur(Theme.m3FastEffectsMs)
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.m3FastEffectsBezier
-            }
-        }
-        Behavior on scale {
+            enabled: bar.barForm
             NumberAnimation {
                 duration: Theme.dur(bar.overshootMs)
                 easing.type: Easing.Bezier
@@ -870,18 +1082,22 @@ PanelWindow {
         }
 
         Rectangle {
-            id: morphFill
             anchors.fill: parent
             radius: 32
             color: Theme.m3SurfaceContainer
             antialiasing: true
+            visible: bar.barForm
+            opacity: bar.morphWanted ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) }
+            }
             layer.enabled: Theme.shadows
             layer.effect: MultiEffect {
                 shadowEnabled: true
                 shadowColor: Qt.rgba(0, 0, 0, 0.48)
                 shadowBlur: 1.0
                 shadowVerticalOffset: 10
-                blurMax: 44
+                blurMax: 40
                 autoPaddingEnabled: true
             }
         }
@@ -895,60 +1111,73 @@ PanelWindow {
             id: launcher
             anchors.fill: parent
             anchors.margins: 16
+            clip: true
             active: bar.launcherWanted
             opacity: bar.launcherWanted ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
+
         ControlCenterContent {
             id: controlCenter
             anchors.fill: parent
             anchors.margins: 16
+            clip: true
             active: bar.ccWanted
             opacity: bar.ccWanted ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
+
         WallpaperContent {
             id: wallpaperContent
             anchors.fill: parent
             anchors.margins: 16
+            clip: true
             active: bar.wallpaperWanted
             opacity: bar.wallpaperWanted ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
+
         ThemeContent {
             id: themeContent
             anchors.fill: parent
             anchors.margins: 16
+            clip: true
             active: bar.themeWanted
             opacity: bar.themeWanted ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
+
         LogoutContent {
             id: logoutContent
             anchors.fill: parent
             anchors.margins: 16
+            clip: true
             active: bar.logoutWanted
             opacity: bar.logoutWanted ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
+
         PolkitContent {
             id: polkitContent
             anchors.fill: parent
             anchors.margins: 16
+            clip: true
             active: bar.polkitWanted
             opacity: bar.polkitWanted ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.m3FastEffectsMs) } }
         }
+
         CalendarContent {
             id: calendarContent
             anchors.fill: parent
             anchors.margins: 16
+            clip: true
             active: bar.calendarWanted
             opacity: bar.calendarWanted ? 1 : 0
             visible: opacity > 0

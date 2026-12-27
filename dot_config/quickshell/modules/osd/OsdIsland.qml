@@ -61,9 +61,9 @@ Item {
                 rotation: OsdState.modeOn ? 22.5 : 0
                 Behavior on rotation {
                     NumberAnimation {
-                        duration: Theme.dur(Theme.m3OvershootMs)
+                        duration: Theme.dur(root.overshootMs)
                         easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.m3OvershootBezier
+                        easing.bezierCurve: root.overshootCurve
                     }
                 }
                 ShapePath {
