@@ -19,6 +19,12 @@
 .config/quickshell/ii/**
 .config/wallust.backup_*
 .config/wallust.bak.*
+.config/nvim.bak*
+.config/nvim.bak*/**
+
+# Chartroom local secrets & personal MCP registry (never tracked in dotfiles)
+.config/chartroom
+.config/chartroom/**
 
 # Binaries
 .local/bin/agy

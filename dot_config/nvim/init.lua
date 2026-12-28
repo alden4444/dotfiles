@@ -4,7 +4,7 @@ vim.g.maplocalleader = " "
 
 -- BOOTSTRAP LAZY.NVIM
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
+if not (vim.uv or vim.loop).fs_stat(lazypath) then
   vim.fn.system({ "git", "clone", "--filter=blob:none", "https://github.com/folke/lazy.nvim.git", "--branch=stable", lazypath })
 end
 vim.opt.rtp:prepend(lazypath)
@@ -24,6 +24,7 @@ vim.opt.termguicolors = true
 vim.opt.conceallevel = 2
 vim.opt.showmatch = true -- Highlight complimentary matching brackets
 vim.opt.showtabline = 0 -- Disable tabs/tabline across the top
+vim.opt.timeoutlen = 300 -- Responsive leader keymaps
 
 -- CENTRALIZE SWAP, BACKUP, AND UNDO FILES INTO HIDDEN DIRECTORIES
 local state_dir = vim.fn.stdpath("state")
