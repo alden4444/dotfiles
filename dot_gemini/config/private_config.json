@@ -17,7 +17,7 @@
       "installedFrom": {
         "id": "antigravity-plugins-official/plugin/cad",
         "marketplace": "antigravity-plugins-official",
-        "version": "0.6.19"
+        "version": "0.6.20"
       }
     },
     "cloudflare": {
@@ -44,7 +44,7 @@
       "installedFrom": {
         "id": "antigravity-plugins-official/plugin/gcalendar",
         "marketplace": "antigravity-plugins-official",
-        "version": "0.0.10"
+        "version": "0.0.11"
       }
     },
     "gdocs": {
@@ -54,7 +54,7 @@
       "installedFrom": {
         "id": "antigravity-plugins-official/plugin/gdocs",
         "marketplace": "antigravity-plugins-official",
-        "version": "0.0.11"
+        "version": "0.0.12"
       }
     },
     "gdrive": {
@@ -98,7 +98,7 @@
       "installedFrom": {
         "id": "antigravity-plugins-official/plugin/gslides",
         "marketplace": "antigravity-plugins-official",
-        "version": "0.0.10"
+        "version": "0.0.11"
       }
     },
     "human-robot-interaction": {
