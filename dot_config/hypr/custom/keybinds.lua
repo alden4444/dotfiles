@@ -146,3 +146,8 @@ local gbShortcuts = (os.getenv("HOME") or "") .. "/.config/quickshell-profiles/g
 if is_file_exists(gbShortcuts) then
     pcall(dofile, gbShortcuts)
 end
+
+-- Load isolated Plane two-way switcher & keybinds
+if is_file_exists(HOME .. "/.config/hypr/custom/plane.lua") then
+    require("custom.plane")
+end

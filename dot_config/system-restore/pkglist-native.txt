@@ -110,6 +110,8 @@ dos2unix
 double-conversion
 draco
 duktape
+dux-qt-runtime
+dux-shell
 e2fsprogs
 easyeffects
 editorconfig-core-c
@@ -520,6 +522,7 @@ libhandy
 libharu
 libheif
 libhwasan
+libical
 libice
 libid3tag
 libidn
@@ -781,6 +784,7 @@ nftables
 ninja
 nlohmann-json
 nmap
+noctalia
 node-gyp
 nodejs
 nodejs-nopt
