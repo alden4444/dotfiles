@@ -810,6 +810,7 @@ onetbb
 oniguruma
 openal
 opencl-nvidia
+opencode
 opencolorio
 opencore-amr
 openexr
@@ -1061,6 +1062,7 @@ tevent
 texinfo
 tinysparql
 tinyxml2
+tmux
 tomlplusplus
 totem-pl-parser
 tpm2-tss

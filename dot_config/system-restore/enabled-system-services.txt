@@ -11,6 +11,8 @@ ollama.service
 remote-fs.target
 snapd.socket
 systemd-factory-reset.socket
+systemd-oomd.service
+systemd-oomd.socket
 systemd-pcrextend.socket
 systemd-storage-block.socket
 systemd-storage-fs.socket

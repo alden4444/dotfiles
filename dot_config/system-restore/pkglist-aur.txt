@@ -9,6 +9,8 @@ caelestia-cli
 caelestia-shell
 caelestia-shell-debug
 claude-code
+claude-squad
+claude-squad-debug
 coolercontrol-bin
 coolercontrol-bin-debug
 coolercontrold-bin

@@ -16,18 +16,19 @@
   },
   "favourites":{},
   "recentItems":[
+    "lansdale/500k hp Vixie",
+    "sunburst2/subaru",
+    "pessima/cruiser007856",
+    "vivace/chaser465061",
     "hopper/offroad",
     "vivace/rally gravel",
     "vivace/gravel_SQ",
-    "pessima/cruiser007856",
     "pessima/cammed v8",
     "midsize/cammed manual",
     "pessima/street",
-    "vivace/chaser465061",
     "vivace/chaser",
     "sunburst2/trackday_M",
     "bolide/beauty",
-    "lansdale/500k hp Vixie",
     "scintilla/Vixie_AWD_Drift",
     "sbr/Vixie_DEL_teintes",
     "pessima/Vixie_AWD_Drift_DCT",
@@ -114,8 +115,7 @@
     "legran/sport_se_v6_awd_facelift_M",
     "racetruck/tt1_unlimited",
     "utv/plus",
-    "vivace/rally asphalt",
-    "vivace/asphalt_SQ"
+    "vivace/rally asphalt"
   ],
   "version":11
 }

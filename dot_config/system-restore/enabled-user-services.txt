@@ -1,4 +1,5 @@
 align-beta-proxy.service
+antigravity-cli-daemon.service
 chezmoi-auto-sync.timer
 gnome-keyring-daemon.socket
 hypridle.service
