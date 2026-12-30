@@ -1,5 +1,4 @@
 {
-  "colorScheme": "slate",
   "editor": "nvim",
   "model": "Gemini Neon (Medium)",
   "showTips": false,
