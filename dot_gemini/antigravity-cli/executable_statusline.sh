@@ -7,7 +7,7 @@ C_SUBTLE=$'\033[38;5;248m'  # light muted grey
 C_MUTED=$'\033[38;5;245m'   # mid muted grey (effort suffix)
 C_DIM=$'\033[38;5;242m'     # dark muted grey (middot, empty bar)
 C_ACCENT=$'\033[38;5;180m'  # single soft warm accent (dirty *, high usage)
-C_CLAUDE=$'\033[38;2;224;138;88m'  # muted terracotta-orange (#e08a58) for Claude
+C_CLAUDE=$'\033[38;2;215;119;87m'  # Anthropic orange (#D77757) for Claude
 
 SEP="  ${C_DIM}·${C_RESET}  "
 
@@ -146,9 +146,11 @@ if [[ -f "$claude_state" ]]; then
         c_ts="${c_fields[3]:-0}"
         now_ts=$(date +%s)
         if [[ "$c_status" == "running" && "$c_pid" =~ ^[0-9]+$ && "$c_pid" -gt 0 ]] && kill -0 "$c_pid" 2>/dev/null; then
-            seg_claude="${C_CLAUDE}claude${C_MUTED} ${c_model}…${C_RESET}"
+            c_frames=(· ✢ ✳ ✶ ✻ ✽ ✻ ✶ ✳ ✢)
+            c_glyph="${c_frames[$(( now_ts % ${#c_frames[@]} ))]}"
+            seg_claude="${C_CLAUDE}${c_glyph} claude${C_MUTED} ${c_model}${C_RESET}"
         elif [[ "$c_status" == "done" && "$c_ts" =~ ^[0-9]+$ && $(( now_ts - c_ts )) -le 120 ]]; then
-            seg_claude="${C_CLAUDE}claude${C_MUTED} ${c_model}${C_RESET}"
+            seg_claude="${C_CLAUDE}✳ claude${C_MUTED} ${c_model}${C_RESET}"
         fi
     fi
 fi
