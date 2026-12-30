@@ -134,27 +134,55 @@ seg_ctx=""
 [[ -n "$bar_empty" ]] && seg_ctx+="${C_DIM}${bar_empty}"
 seg_ctx+=" ${C_VALUE}${pct}%${C_RESET}"
 
-# Claude indicator + context bar (Anthropic orange only while actively waiting for Claude)
-seg_claude=""
+# Terminal width (main-bar right-alignment + top-line truncation)
+width=""
+if [[ "${COLUMNS:-}" =~ ^[0-9]+$ ]] && (( COLUMNS > 0 )); then
+    width="$COLUMNS"
+elif [[ "$json_width" =~ ^[0-9]+$ ]] && (( json_width > 0 )); then
+    width="$json_width"
+else
+    tput_cols=$(tput cols 2>/dev/null || true)
+    if [[ "$tput_cols" =~ ^[0-9]+$ ]] && (( tput_cols > 0 )); then
+        width="$tput_cols"
+    else
+        width=80
+    fi
+fi
+
+# UTF-8 so ${#str} counts characters, not bytes
+if [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" != *[Uu][Tt][Ff]* ]]; then
+    LC_ALL=C.UTF-8
+fi
+
+# Claude status: ONLY this chat's state file. No session_id or no file -> nothing.
+#   running (pid alive) -> orange top line + Claude model replaces seg_model + Claude ctx bar
+#   error (<= 60s old)  -> coral-red top line
+#   done / anything else -> nothing (single monochrome bar)
+claude_line=""
 seg_claude_ctx=""
-claude_state="$HOME/.cache/agy-claude/state.json"
-if [[ -f "$claude_state" ]]; then
-    if c_parsed=$(jq -r '[(.status // ""), (.model // ""), (.pid // 0 | tostring), (.ctx_pct // "" | tostring), (.task // "")] | .[]' "$claude_state" 2>/dev/null); then
+if [[ -n "$session_id" ]]; then
+    claude_state="$HOME/.cache/agy-claude/state-${session_id//[^A-Za-z0-9._-]/_}.json"
+    if [[ -f "$claude_state" ]] && c_parsed=$(jq -r '
+            def s: tostring | gsub("[\r\n\t]"; " ");
+            [(.status // "" | s), (.model // "" | s), (.pid // 0 | s), (.ctx_pct // "" | s),
+             (.task // "" | s), (.error // "" | s), (.ts // 0 | s)] | .[]
+        ' "$claude_state" 2>/dev/null); then
         mapfile -t c_fields <<< "$c_parsed"
         c_status="${c_fields[0]:-}"
         c_model="${c_fields[1]:-}"
         c_pid="${c_fields[2]:-0}"
         c_pct="${c_fields[3]:-}"
         c_task="${c_fields[4]:-}"
-        if [[ "$c_status" == "running" && "$c_pid" =~ ^[0-9]+$ && "$c_pid" -gt 0 ]] && kill -0 "$c_pid" 2>/dev/null; then
-            now_ts=$(date +%s)
-            c_frames=(· ✢ ✳ ✶ ✻ ✽ ✻ ✶ ✳ ✢)
-            c_glyph="${c_frames[$(( now_ts % ${#c_frames[@]} ))]}"
-            if [[ -n "$c_task" ]]; then
-                seg_claude="${C_CLAUDE}${c_glyph} Waiting for Claude to ${c_task}…${C_RESET}"
-            else
-                seg_claude="${C_CLAUDE}${c_glyph} Waiting for Claude (${c_model})…${C_RESET}"
-            fi
+        c_err="${c_fields[5]:-}"
+        c_ts="${c_fields[6]:-0}"
+        printf -v now_ts '%(%s)T' -1
+
+        claude_text=""
+        claude_color=""
+        if [[ "$c_status" == "running" && "$c_pid" =~ ^[1-9][0-9]*$ ]] && kill -0 "$c_pid" 2>/dev/null; then
+            seg_model="${C_CLAUDE}claude ${C_MUTED}${c_model}${C_RESET}"
+            claude_text="✳ Waiting for Claude${c_task:+ to ${c_task}}…"
+            claude_color="$C_CLAUDE"
             if [[ "$c_pct" =~ ^[0-9]+$ ]]; then
                 (( c_pct > 100 )) && c_pct=100
                 c_filled=$(( (c_pct + 5) / 10 ))
@@ -165,13 +193,21 @@ if [[ -f "$claude_state" ]]; then
                 done
                 seg_claude_ctx="${C_CLAUDE}✳ ${c_bar_filled}${C_DIM}${c_bar_empty} ${C_VALUE}${c_pct}%${C_RESET}"
             fi
+        elif [[ "$c_status" == "error" && "$c_ts" =~ ^[0-9]+$ ]] && (( now_ts - c_ts <= 60 )); then
+            claude_text="✕ Claude failed${c_err:+: ${c_err}}"
+            claude_color=$'\033[38;2;242;121;143m'
+        fi
+
+        if [[ -n "$claude_text" ]]; then
+            max=$(( width - 1 ))
+            (( max > 1 && ${#claude_text} > max )) && claude_text="${claude_text:0:max-1}…"
+            claude_line="${claude_color}${claude_text}${C_RESET}"
         fi
     fi
 fi
 
-# Assemble single-line output
+# Assemble main bar
 segments=("$seg_model")
-[[ -n "$seg_claude" ]] && segments+=("$seg_claude")
 [[ -n "$dir" ]] && segments+=("${C_VALUE}${dir}${C_RESET}")
 if [[ -n "$branch" ]]; then
     if [[ -n "$dirty" ]]; then
@@ -189,35 +225,18 @@ for ((i = 0; i < ${#segments[@]}; i++)); do
     output+="${segments[$i]}"
 done
 
-# Right-align to terminal width (leave 1 column of right padding to prevent wrap)
-width=""
-if [[ "${COLUMNS:-}" =~ ^[0-9]+$ ]] && (( COLUMNS > 0 )); then
-    width="$COLUMNS"
-elif [[ "$json_width" =~ ^[0-9]+$ ]] && (( json_width > 0 )); then
-    width="$json_width"
-else
-    tput_cols=$(tput cols 2>/dev/null || true)
-    if [[ "$tput_cols" =~ ^[0-9]+$ ]] && (( tput_cols > 0 )); then
-        width="$tput_cols"
-    else
-        width=80
-    fi
-fi
-
-# Strip ANSI CSI sequences to calculate visible character length
+# Right-align the MAIN bar only (1 column of right padding to prevent wrap)
 plain="$output"
 re_ansi=$'\033\\[[0-9;]*m'
 while [[ "$plain" =~ $re_ansi ]]; do
     plain="${plain//"${BASH_REMATCH[0]}"/}"
 done
-
-if [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" != *[Uu][Tt][Ff]* ]]; then
-    LC_ALL=C.UTF-8
-fi
 visible_len=${#plain}
 
 pad=$(( width - visible_len - 1 ))
 (( pad < 0 )) && pad=0
 printf -v padding '%*s' "$pad" ''
 
+# Optional left-aligned Claude line sits directly above the main bar
+[[ -n "$claude_line" ]] && printf '%s\n' "$claude_line"
 printf '%s%s\n' "$padding" "$output"
