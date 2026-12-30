@@ -1,0 +1,22 @@
+{
+  "name": "Slate",
+  "base": "dark",
+  "paintScreen": false,
+  "colors": {
+    "accent": "#e0a875",
+    "userFg": "#d0bcff",
+    "agentFg": "#e8e4ec",
+    "toolFg": "#98a6b8",
+    "taskFg": "#c8c2d0",
+    "linkFg": "#b8a4e8",
+    "mutedFg": "#8d8896",
+    "dimFg": "#5a5663",
+    "border": "#383440",
+    "errorFg": "#f2798f",
+    "addFg": "#8fd4a4",
+    "addBg": "#18271e",
+    "delFg": "#f2798f",
+    "delBg": "#2b1920",
+    "hoverBg": "#23202a"
+  }
+}

@@ -1,12 +1,20 @@
 {
+  "colorScheme": "Slate",
   "editor": "nvim",
-  "model": "Gemini Helium (Medium)",
+  "model": "Gemini Neon (Medium)",
+  "showTips": false,
+  "statusLine": {
+    "type": "command",
+    "command": "~/.gemini/antigravity-cli/statusline.sh"
+  },
   "toolPermission": "always-proceed",
   "trustedWorkspaces": [
     "/home/alden/odoo-dev/custom_addons/simcas_odoo_custom",
     "/home/alden/.local/share/PrismLauncher/instances/1.21.11",
     "/home/alden/.local/share/PrismLauncher/instances/1.21.11 PVP",
-    "/home/alden"
+    "/home/alden",
+    "/home/alden/align-reel",
+    "/home/alden/chartroom"
   ],
   "usageIndicators": [
     "quota"
