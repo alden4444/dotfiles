@@ -139,17 +139,22 @@ seg_claude=""
 seg_claude_ctx=""
 claude_state="$HOME/.cache/agy-claude/state.json"
 if [[ -f "$claude_state" ]]; then
-    if c_parsed=$(jq -r '[(.status // ""), (.model // ""), (.pid // 0 | tostring), (.ctx_pct // "" | tostring)] | .[]' "$claude_state" 2>/dev/null); then
+    if c_parsed=$(jq -r '[(.status // ""), (.model // ""), (.pid // 0 | tostring), (.ctx_pct // "" | tostring), (.task // "")] | .[]' "$claude_state" 2>/dev/null); then
         mapfile -t c_fields <<< "$c_parsed"
         c_status="${c_fields[0]:-}"
         c_model="${c_fields[1]:-}"
         c_pid="${c_fields[2]:-0}"
         c_pct="${c_fields[3]:-}"
+        c_task="${c_fields[4]:-}"
         if [[ "$c_status" == "running" && "$c_pid" =~ ^[0-9]+$ && "$c_pid" -gt 0 ]] && kill -0 "$c_pid" 2>/dev/null; then
             now_ts=$(date +%s)
             c_frames=(· ✢ ✳ ✶ ✻ ✽ ✻ ✶ ✳ ✢)
             c_glyph="${c_frames[$(( now_ts % ${#c_frames[@]} ))]}"
-            seg_claude="${C_CLAUDE}${c_glyph} claude${C_MUTED} ${c_model}${C_RESET}"
+            if [[ -n "$c_task" ]]; then
+                seg_claude="${C_CLAUDE}${c_glyph} Waiting for Claude to ${c_task}…${C_RESET}"
+            else
+                seg_claude="${C_CLAUDE}${c_glyph} Waiting for Claude (${c_model})…${C_RESET}"
+            fi
             if [[ "$c_pct" =~ ^[0-9]+$ ]]; then
                 (( c_pct > 100 )) && c_pct=100
                 c_filled=$(( (c_pct + 5) / 10 ))
