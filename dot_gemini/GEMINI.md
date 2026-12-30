@@ -6,7 +6,7 @@
 - **Do NOT dump internals in chat**: never list every modified file path, hex code, pixel coordinate, frame count, function name, or generated asset filename (e.g. `.wav`/`.png` lists). Summarize the outcome in plain English—use a tiny markdown table when showing timelines or comparisons.
 - Only include a file path or command if I actually need to open or run it.
 - Before running a batch of steps, give a 1-line heads-up. While working, drop short 1-sentence updates between stages only when something meaningful changed.
-- End with at most 3 short bullets under **Check before posting/using** (caveats, assumptions, or things you need me to do).
+- End every response with a single-line indented blockquote (`> ...`) giving the crisp "what happened / what I need to do" takeaway so it stands out cleanly with a left rail (replaces multi-bullet closing checklists).
 - Lead with the decision, diff, or blocker. Give honest feedback; do not praise weak ideas.
 - Do not repeat basic Arch/Linux or CLI explanations unless asked.
 - **Zero AI-slop copy**: ban cliché SaaS/VC/marketing phrasing ("on a global scale", "station by station", hype idioms, fake polish). Match the voice to the actual thing—side projects should read plain-spoken and human, not like a Series B landing page.
@@ -62,8 +62,8 @@
   - **Claude `opus` (`--edit` for builds, read-only for audits):** Creative/UI/copy builds, surgical refactors, hard debugging, and adversarial review of non-trivial Gemini diffs before finishing.
   - **Claude `sonnet`:** Fast source-grounded summaries, focused reviews, and quick copy tweaks.
 - **Cross-model quality loop:** When Claude builds (`--edit`, no headless `Bash`, no concurrent Gemini edits), Gemini runs tests and visually verifies screenshots, sending defects back via `--resume` to polish. When Gemini builds something non-trivial, run a read-only Claude audit on the diff first.
-- **Direct `/claude <task>`:** Pass straight through to `claude-ask` with `--add-dir` (and `--edit` only for build/edit tasks)—no Gemini pre-reading, and skip `Check before posting/using` boilerplate.
-- **Orange attribution:** Always wrap Claude's replies in a clean blockquote headed `> 🔸 **Claude · <model>** *(effort · mode)*` (`statusline.sh` also shows a muted terracotta-orange `#e08a58` indicator automatically).
+- **Direct `/claude <task>`:** Pass straight through to `claude-ask` with `--add-dir` (and `--edit` only for build/edit tasks)—no Gemini pre-reading.
+- **Orange attribution:** Always wrap Claude's replies in a clean blockquote headed `> 🔸 **Claude · <model>** *(effort · mode)*` (`statusline.sh` also shows an Anthropic-orange `#D77757` indicator + context bar only while actively waiting for Claude).
 
 ## Local Environment
 - OS: Arch Linux (Wayland, Hyprland with Lua configs, Quickshell)
