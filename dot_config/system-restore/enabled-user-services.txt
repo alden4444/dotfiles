@@ -1,5 +1,6 @@
 align-beta-proxy.service
 antigravity-cli-daemon.service
+bt-speaker-autoconnect.service
 chezmoi-auto-sync.timer
 gnome-keyring-daemon.socket
 hypridle.service
