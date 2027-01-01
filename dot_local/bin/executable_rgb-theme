@@ -32,6 +32,7 @@ BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-brightness")
 FADE_BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-fade-brightness")
 ANIMATOR_PID_FILE = os.path.join(STATE_DIR, "rgb-animator.pid")
 LEGACY_RAINBOW_PID_FILE = os.path.join(STATE_DIR, "rgb-rainbow.pid")
+REASSERT_DIRECT_FILE = os.path.join(STATE_DIR, "rgb-reassert-direct")
 
 PRISM_MIST_THEME_ID = "prism-mist"
 STEEL_BREATH_THEME_ID = "steel-breath"
@@ -917,6 +918,13 @@ def animate_loop(theme_id):
             if is_black:
                 is_black = False
                 need_direct = True
+
+            if os.path.exists(REASSERT_DIRECT_FILE):
+                need_direct = True
+                try:
+                    os.remove(REASSERT_DIRECT_FILE)
+                except OSError:
+                    pass
 
             factor = max(0.0, min(1.0, (get_brightness() / 100.0) * (fade_b ** 1.8)))
             frame_t = (time.monotonic() - t0) if theme_id in (GOOGLEBOOK_THEME_ID, PRISM_MIST_THEME_ID, STEEL_BREATH_THEME_ID, AURORA_THEME_ID) else phase

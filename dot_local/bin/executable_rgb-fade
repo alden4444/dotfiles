@@ -31,9 +31,39 @@ TARGET_FILE = os.path.join(STATE_DIR, "rgb-fade-target")
 BRIGHTNESS_FILE = os.path.join(STATE_DIR, "rgb-fade-brightness")
 INHIBIT_FILE = os.path.join(STATE_DIR, "rgb-inhibit-until")
 ANIMATOR_PID_FILE = os.path.join(STATE_DIR, "rgb-animator.pid")
+REASSERT_DIRECT_FILE = os.path.join(STATE_DIR, "rgb-reassert-direct")
 
-ANIMATED_THEMES = {"prism-mist", "steel-breath", "aurora", "icy-white", "skytech-rainbow"}
+_FALLBACK_ANIMATED_THEMES = {
+    "prism-mist",
+    "steel-breath",
+    "aurora",
+    "icy-white",
+    "googlebook",
+    "skytech-rainbow",
+}
 FALLBACK_THEME = "prism-mist"
+
+
+def _load_theme_metadata():
+    """Read ANIMATED_THEMES and THEME_ALIASES from rgb-theme so they never drift."""
+    import importlib.machinery
+    import importlib.util
+
+    try:
+        if RGB_THEME_BIN and os.path.isfile(RGB_THEME_BIN):
+            loader = importlib.machinery.SourceFileLoader("rgb_theme_meta", RGB_THEME_BIN)
+            spec = importlib.util.spec_from_loader("rgb_theme_meta", loader)
+            mod = importlib.util.module_from_spec(spec)
+            loader.exec_module(mod)
+            animated = set(getattr(mod, "ANIMATED_THEMES", _FALLBACK_ANIMATED_THEMES))
+            aliases = dict(getattr(mod, "THEME_ALIASES", {}))
+            return animated, aliases
+    except Exception:
+        pass
+    return set(_FALLBACK_ANIMATED_THEMES), {}
+
+
+ANIMATED_THEMES, THEME_ALIASES = _load_theme_metadata()
 
 TOTAL_STEPS = 40
 STEP_DELAY = 0.035  # 40 steps * 35ms = 1.4s slow smooth fade
@@ -64,7 +94,7 @@ def get_current_theme():
                 with open(path, "r") as f:
                     val = f.read().strip()
                     if val:
-                        return val
+                        return THEME_ALIASES.get(val, val)
             except Exception:
                 pass
     return FALLBACK_THEME
@@ -392,12 +422,17 @@ def fade(target_state):
 
     if abs(start_val - target_val) < 0.001:
         # Even if already at 1.0 on wake, make sure animated theme animator is running
+        # and re-asserts Direct mode on all controllers (e.g. ENE DRAM).
         if target_state == "on" and theme_id in ANIMATED_THEMES and ensure_openrgb_server():
+            _atomic_write(REASSERT_DIRECT_FILE, f"{time.time()}\n")
             start_animator(theme_id)
         return
 
     if not ensure_openrgb_server():
-        apply_profile_native("off" if target_state == "off" else theme_id)
+        if target_state == "off":
+            send_all_black()
+        else:
+            apply_profile_native(theme_id)
         set_current_brightness(target_val)
         return
 
@@ -406,6 +441,7 @@ def fade(target_state):
     if theme_id in ANIMATED_THEMES:
         use_animator = False
         if target_state == "on":
+            _atomic_write(REASSERT_DIRECT_FILE, f"{time.time()}\n")
             use_animator = start_animator(theme_id)
         else:
             use_animator = is_animator_alive(theme_id)
@@ -429,9 +465,14 @@ def fade(target_state):
             return
 
     # Static theme (or fallback if animator could not run)
+    if target_state == "off":
+        send_all_black()
+        set_current_brightness(0.0)
+        return
+
     profile_map = load_profile_data(theme_id)
     if not profile_map:
-        apply_profile_native("off" if target_state == "off" else theme_id)
+        apply_profile_native(theme_id)
         set_current_brightness(target_val)
         return
 

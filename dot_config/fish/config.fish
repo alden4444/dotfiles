@@ -44,3 +44,12 @@ if status is-interactive
         echo -en "\e]133;A\e\\"
     end
 end
+
+# Fallback: auto-start Hyprland if logging in directly on TTY1 without greetd
+if status is-login; and test -z "$WAYLAND_DISPLAY"; and test -z "$DISPLAY"; and test "$XDG_VTNR" = "1"
+    set -gx XDG_CURRENT_DESKTOP Hyprland
+    set -gx XDG_SESSION_TYPE wayland
+    set -gx XDG_SESSION_DESKTOP Hyprland
+    mkdir -p ~/.cache
+    exec start-hyprland > ~/.cache/hyprland.log 2>&1
+end

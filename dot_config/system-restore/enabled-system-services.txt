@@ -3,6 +3,7 @@ bt-dualboot-sync.service
 coolercontrold.service
 docker.service
 getty@.service
+greetd.service
 keyd.service
 NetworkManager-dispatcher.service
 NetworkManager.service

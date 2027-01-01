@@ -107,6 +107,7 @@ djvulibre
 docker
 docker-compose
 dos2unix
+dosfstools
 double-conversion
 draco
 duktape
@@ -203,6 +204,8 @@ gpu-screen-recorder
 graphene
 graphite
 graphviz
+greetd
+greetd-agreety
 grep
 grim
 groff
@@ -867,6 +870,7 @@ plasma-activities-stats
 plasma-integration
 plasma-workspace
 playerctl
+plymouth
 polkit
 polkit-kde-agent
 polkit-qt6
@@ -988,6 +992,7 @@ readline
 realtime-privileges
 reapack
 reaper
+refind
 reflector
 resvg
 rhash
